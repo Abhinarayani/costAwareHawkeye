@@ -1,0 +1,292 @@
+===== A:43db7bda
+commit: 43db7bda (M0-A: Hawkeye check counters (statistics only) and check script)
+In file included from .csconfig/core_inst.cc.inc:7,
+                 from src/generated_environment.cc:15:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from /userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye.h:12,
+                 from .csconfig/core_inst.cc.inc:13:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from replacement/hawkeye/hawkeye.h:10,
+                 from replacement/hawkeye/hawkeye.cc:1:
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from replacement/hawkeye/hawkeye.h:12:
+replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/hawkeye.cc: In constructor ‘hawkeye::hawkeye(CACHE*)’:
+replacement/hawkeye/hawkeye.cc:16:87: warning: conversion from ‘std::size_t’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   16 |     : replacement(cache), NUM_SET(cache->NUM_SET), NUM_WAY(cache->NUM_WAY), num_cores(NUM_CPUS),
+      |                                                                                       ^~~~~~~~
+replacement/hawkeye/hawkeye.cc:17:75: warning: conversion from ‘long unsigned int’ to ‘unsigned int’ may change value [-Wconversion]
+   17 |       sample_bits((NUM_CPUS > 1) ? 8 : 6), sampler_sets((2800 * NUM_CPUS) / SAMPLER_WAYS),
+      |                                                         ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+log: results/m0/A.429.mcf-184B.hawkeye.txt
+IPC 0.09311  cycles 107401657  OPTgen accesses 32085  OPTgen hit rate 67.0937%
+  sampled_sets             32
+  miss_tagcheck_calls      875463
+  find_victim_calls        842695
+  detrain_decisions        
+  detrains                 12519
+  fills                    875463
+  evicting_fills           842694
+  sampled_evicting_fills   12912
+PASS  cycles identical to pre-fix log (107401657)
+PASS  sampled sets = 32
+PASS  bug H1 visible: miss-time update calls > 0
+PASS  bug H2 measured: find_victim calls >= evicting fills
+===== B:0475a1ac
+commit: 0475a1ac (M0-B: Fix H1, Hawkeye ran its update on every LLC miss at tag check)
+In file included from replacement/hawkeye/hawkeye.h:10,
+                 from replacement/hawkeye/hawkeye.cc:1:
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from replacement/hawkeye/hawkeye.h:12:
+replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/hawkeye.cc: In constructor ‘hawkeye::hawkeye(CACHE*)’:
+replacement/hawkeye/hawkeye.cc:16:87: warning: conversion from ‘std::size_t’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   16 |     : replacement(cache), NUM_SET(cache->NUM_SET), NUM_WAY(cache->NUM_WAY), num_cores(NUM_CPUS),
+      |                                                                                       ^~~~~~~~
+replacement/hawkeye/hawkeye.cc:17:75: warning: conversion from ‘long unsigned int’ to ‘unsigned int’ may change value [-Wconversion]
+   17 |       sample_bits((NUM_CPUS > 1) ? 8 : 6), sampler_sets((2800 * NUM_CPUS) / SAMPLER_WAYS),
+      |                                                         ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+In file included from .csconfig/core_inst.cc.inc:10,
+                 from src/generated_environment.cc:15:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from .csconfig/core_inst.cc.inc:11:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+log: results/m0/B.429.mcf-184B.hawkeye.txt
+IPC 0.1105  cycles 90470926  OPTgen accesses 18693  OPTgen hit rate 45.4127%
+  sampled_sets             32
+  miss_tagcheck_calls      752368
+  find_victim_calls        719600
+  detrain_decisions        
+  detrains                 1601
+  fills                    752368
+  evicting_fills           719599
+  sampled_evicting_fills   11095
+PASS  miss-time calls arrive and are ignored (> 0)
+PASS  OPTgen accesses about one per sampled access (14000-20000; was 32085)
+PASS  results differ from the pre-fix run (fix took effect)
+===== C:67a47965
+commit: 67a47965 (M0-C: Fix H2, detrain once per real eviction)
+In file included from replacement/hawkeye/hawkeye.h:10,
+                 from replacement/hawkeye/hawkeye.cc:1:
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from replacement/hawkeye/hawkeye.h:12:
+replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/hawkeye.cc: In constructor ‘hawkeye::hawkeye(CACHE*)’:
+replacement/hawkeye/hawkeye.cc:16:87: warning: conversion from ‘std::size_t’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   16 |     : replacement(cache), NUM_SET(cache->NUM_SET), NUM_WAY(cache->NUM_WAY), num_cores(NUM_CPUS),
+      |                                                                                       ^~~~~~~~
+replacement/hawkeye/hawkeye.cc:17:75: warning: conversion from ‘long unsigned int’ to ‘unsigned int’ may change value [-Wconversion]
+   17 |       sample_bits((NUM_CPUS > 1) ? 8 : 6), sampler_sets((2800 * NUM_CPUS) / SAMPLER_WAYS),
+      |                                                         ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+In file included from /userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye.h:10,
+                 from .csconfig/core_inst.cc.inc:7,
+                 from src/generated_environment.cc:15:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from /userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye.h:12:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+log: results/m0/C.429.mcf-184B.hawkeye.txt
+IPC 0.1105  cycles 90470926  OPTgen accesses 18693  OPTgen hit rate 45.4127%
+  sampled_sets             32
+  miss_tagcheck_calls      752368
+  find_victim_calls        719600
+  detrain_decisions        1601
+  detrains                 1601
+  fills                    752368
+  evicting_fills           719599
+  sampled_evicting_fills   11095
+PASS  detrains <= evicting fills in sampled sets
+PASS  detrains <= detrain decisions (retried fills no longer detrain again)
+PASS  detraining still happens (> 0)
+===== D:e1b0b63d
+commit: e1b0b63d (M0-D: Fix H3, Hawkeye statistics cover the measured region only)
+In file included from replacement/hawkeye/hawkeye.h:10,
+                 from replacement/hawkeye/hawkeye.cc:1:
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from replacement/hawkeye/hawkeye.h:12:
+replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/hawkeye.cc: In constructor ‘hawkeye::hawkeye(CACHE*)’:
+replacement/hawkeye/hawkeye.cc:16:87: warning: conversion from ‘std::size_t’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   16 |     : replacement(cache), NUM_SET(cache->NUM_SET), NUM_WAY(cache->NUM_WAY), num_cores(NUM_CPUS),
+      |                                                                                       ^~~~~~~~
+replacement/hawkeye/hawkeye.cc:17:75: warning: conversion from ‘long unsigned int’ to ‘unsigned int’ may change value [-Wconversion]
+   17 |       sample_bits((NUM_CPUS > 1) ? 8 : 6), sampler_sets((2800 * NUM_CPUS) / SAMPLER_WAYS),
+      |                                                         ~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+In file included from .csconfig/core_inst.cc.inc:8,
+                 from src/generated_environment.cc:15:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from .csconfig/core_inst.cc.inc:11:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+log: results/m0/D.429.mcf-184B.hawkeye.txt
+IPC 0.1105  cycles 90470926  OPTgen accesses 15877  OPTgen hit rate 46.0351%
+  sampled_sets             32
+  miss_tagcheck_calls      642959
+  find_victim_calls        642960
+  detrain_decisions        1454
+  detrains                 1454
+  fills                    642960
+  evicting_fills           642959
+  sampled_evicting_fills   9929
+PASS  cycles identical to commit C (90470926)
+PASS  statistics cleared at end of warmup
+===== E:0b2b07a5
+commit: 0b2b07a5 (M0-E: Fix H4, bounds-checked indexing and one parameter header)
+In file included from replacement/hawkeye/hawkeye.h:11,
+                 from replacement/hawkeye/hawkeye.cc:1:
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from replacement/hawkeye/hawkeye.h:13:
+replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+replacement/hawkeye/hawkeye.cc: In constructor ‘hawkeye::hawkeye(CACHE*)’:
+replacement/hawkeye/hawkeye.cc:16:87: warning: conversion from ‘std::size_t’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   16 |     : replacement(cache), NUM_SET(cache->NUM_SET), NUM_WAY(cache->NUM_WAY), num_cores(NUM_CPUS),
+      |                                                                                       ^~~~~~~~
+replacement/hawkeye/hawkeye.cc:18:74: warning: conversion from ‘long unsigned int’ to ‘unsigned int’ may change value [-Wconversion]
+   18 |       sampler_sets((hawkeye_params::SAMPLER_ENTRIES_PER_CORE * NUM_CPUS) / SAMPLER_WAYS),
+      |                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~
+In file included from .csconfig/core_inst.cc.inc:11,
+                 from src/generated_environment.cc:15:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::increment(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:29:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   29 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h: In member function ‘void HAWKEYE_PC_PREDICTOR::decrement(uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye_predictor.h:38:40: warning: conversion from ‘int’ to ‘std::map<long unsigned int, short unsigned int>::mapped_type’ {aka ‘short unsigned int’} may change value [-Wconversion]
+   38 |       SHCT[signature] = (1 + max_shct) / 2;
+      |                         ~~~~~~~~~~~~~~~^~~
+In file included from /userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/hawkeye.h:13,
+                 from .csconfig/core_inst.cc.inc:12:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h: In member function ‘bool OPTgen::should_cache(uint64_t, uint64_t)’:
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:74:19: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   74 |       i = (i + 1) % liveness_history.size();
+      |           ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+/userspace/kannakaranko/ECE752/project_repo/champsin-cost-aware/replacement/hawkeye/optgen.h:81:21: warning: conversion from ‘std::vector<unsigned int>::size_type’ {aka ‘long unsigned int’} to ‘unsigned int’ may change value [-Wconversion]
+   81 |         i = (i + 1) % liveness_history.size();
+      |             ~~~~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~
+log: results/m0/E.429.mcf-184B.hawkeye.txt
+IPC 0.1105  cycles 90470926  OPTgen accesses 15877  OPTgen hit rate 46.0351%
+  sampled_sets             32
+  miss_tagcheck_calls      642959
+  find_victim_calls        642960
+  detrain_decisions        1454
+  detrains                 1454
+  fills                    642960
+  evicting_fills           642959
+  sampled_evicting_fills   9929
+PASS  cycles identical to commit C (90470926)
+PASS  statistics cleared at end of warmup

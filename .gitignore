@@ -9,3 +9,5 @@ obj/
 *.d
 # Run logs at the top level; keep results under results/
 /*.log
+# macOS Finder metadata
+.DS_Store
