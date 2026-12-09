@@ -19,7 +19,7 @@ hawkeye::hawkeye(CACHE* cache)
       perset_mytimer(static_cast<std::size_t>(NUM_SET), 0),
       signatures(static_cast<std::size_t>(NUM_SET), std::vector<uint64_t>(static_cast<std::size_t>(NUM_WAY), 0)),
       prefetched(static_cast<std::size_t>(NUM_SET), std::vector<bool>(static_cast<std::size_t>(NUM_WAY), false)),
-      perset_optgen(static_cast<std::size_t>(NUM_SET)), addr_history(sampler_sets)
+      perset_optgen(static_cast<std::size_t>(NUM_SET)), addr_history(sampler_sets), pending_detrain(static_cast<std::size_t>(NUM_SET), -1)
 {
   uint64_t shct_size = (num_cores > 1) ? (1ULL << 14) : (1ULL << 11);
   demand_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
@@ -74,6 +74,7 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
 
   auto s = static_cast<std::size_t>(set);
   ++chk_find_victim_calls;
+  pending_detrain[s] = -1;
 
   // Look for a maxRRPV (cache-averse) line
   for (long i = 0; i < NUM_WAY; i++) {
@@ -93,13 +94,10 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
 
   assert(lru_victim != -1);
 
+  // The predictor is trained negatively on friendly evictions in sampled sets; record it here, apply it at fill
   if (is_sampled_set(set)) {
-    auto v = static_cast<std::size_t>(lru_victim);
-    ++chk_detrains;
-    if (prefetched[s][v])
-      prefetch_predictor->decrement(signatures[s][v]);
-    else
-      demand_predictor->decrement(signatures[s][v]);
+    ++chk_detrain_decisions;
+    pending_detrain[s] = lru_victim;
   }
 
   return lru_victim;
@@ -255,6 +253,7 @@ void hawkeye::replacement_final_stats()
   std::cout << "Hawkeye check: sampled_sets " << sampled_sets << std::endl;
   std::cout << "Hawkeye check: miss_tagcheck_calls " << chk_miss_tagcheck_calls << std::endl;
   std::cout << "Hawkeye check: find_victim_calls " << chk_find_victim_calls << std::endl;
+  std::cout << "Hawkeye check: detrain_decisions " << chk_detrain_decisions << std::endl;
   std::cout << "Hawkeye check: detrains " << chk_detrains << std::endl;
   std::cout << "Hawkeye check: fills " << chk_fills << std::endl;
   std::cout << "Hawkeye check: evicting_fills " << chk_evicting_fills << std::endl;
@@ -271,5 +270,18 @@ void hawkeye::replacement_cache_fill(uint32_t triggering_cpu, long set, long way
     if (is_sampled_set(set))
       ++chk_sampled_evicting_fills;
   }
+
+  // Detrain once for the friendly line really being replaced; signatures/prefetched still describe it here
+  auto s = static_cast<std::size_t>(set);
+  if (pending_detrain[s] == way) {
+    auto v = static_cast<std::size_t>(way);
+    ++chk_detrains;
+    if (prefetched[s][v])
+      prefetch_predictor->decrement(signatures[s][v]);
+    else
+      demand_predictor->decrement(signatures[s][v]);
+  }
+  pending_detrain[s] = -1;
+
   hawkeye_update(triggering_cpu, set, way, full_addr, ip, type, false);
 }

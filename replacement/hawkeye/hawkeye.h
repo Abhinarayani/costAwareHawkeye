@@ -34,10 +34,15 @@ struct hawkeye : public champsim::modules::replacement {
   std::vector<OPTgen> perset_optgen;
   std::vector<std::map<uint64_t, ADDR_INFO>> addr_history;
 
+  // Per set: way that find_victim chose as a friendly (detrain) victim, -1 if none. The detrain itself happens in
+  // replacement_cache_fill, because a fill can fail after find_victim and be retried (fix H2).
+  std::vector<long> pending_detrain;
+
   // Check counters (statistics only; they never affect a decision)
   uint64_t chk_miss_tagcheck_calls = 0; // update_replacement_state called at tag check for a miss (ignored since fix H1)
   uint64_t chk_find_victim_calls = 0;   // find_victim calls (a retried fill calls it again)
-  uint64_t chk_detrains = 0;            // predictor decrements made in find_victim
+  uint64_t chk_detrain_decisions = 0;  // find_victim chose a friendly victim in a sampled set (repeats on retried fills)
+  uint64_t chk_detrains = 0;            // predictor decrements actually made (once per real eviction since fix H2)
   uint64_t chk_fills = 0;               // replacement_cache_fill calls
   uint64_t chk_evicting_fills = 0;      // fills that replaced a valid line
   uint64_t chk_sampled_evicting_fills = 0;

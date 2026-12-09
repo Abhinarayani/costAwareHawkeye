@@ -27,7 +27,7 @@ optgen_acc=$(grep -m1 "OPTgen accesses" "$LOG" | awk '{print $NF}')
 optgen_rate=$(grep -m1 "OPTgen hit rate" "$LOG" | awk '{print $NF}')
 
 echo "IPC $ipc  cycles $cycles  OPTgen accesses $optgen_acc  OPTgen hit rate $optgen_rate"
-for k in sampled_sets miss_tagcheck_calls find_victim_calls detrains fills evicting_fills sampled_evicting_fills; do
+for k in sampled_sets miss_tagcheck_calls find_victim_calls detrain_decisions detrains fills evicting_fills sampled_evicting_fills; do
   printf '  %-24s %s\n' "$k" "$(val $k)"
 done
 
@@ -51,6 +51,12 @@ case "$STEP" in
       check "OPTgen accesses about one per sampled access (14000-20000; was 32085)" '[ "$optgen_acc" -ge 14000 ] && [ "$optgen_acc" -le 20000 ]'
       check "results differ from the pre-fix run (fix took effect)" '[ "$cycles" != 107401657 ]'
     fi
+    ;;
+  C)
+    # H2 fixed: at most one detrain per real eviction in a sampled set
+    check "detrains <= evicting fills in sampled sets" '[ "$(val detrains)" -le "$(val sampled_evicting_fills)" ]'
+    check "detrains <= detrain decisions (retried fills no longer detrain again)" '[ "$(val detrains)" -le "$(val detrain_decisions)" ]'
+    check "detraining still happens (> 0)" '[ "$(val detrains)" -gt 0 ]'
     ;;
   *)
     echo "No automatic checks defined yet for step $STEP; compare the numbers above with the plan."
