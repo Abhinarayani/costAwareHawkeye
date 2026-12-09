@@ -34,6 +34,14 @@ struct hawkeye : public champsim::modules::replacement {
   std::vector<OPTgen> perset_optgen;
   std::vector<std::map<uint64_t, ADDR_INFO>> addr_history;
 
+  // Check counters (statistics only; they never affect a decision)
+  uint64_t chk_miss_tagcheck_calls = 0; // update_replacement_state called at tag check for a miss (way == NUM_WAY)
+  uint64_t chk_find_victim_calls = 0;   // find_victim calls (a retried fill calls it again)
+  uint64_t chk_detrains = 0;            // predictor decrements made in find_victim
+  uint64_t chk_fills = 0;               // replacement_cache_fill calls
+  uint64_t chk_evicting_fills = 0;      // fills that replaced a valid line
+  uint64_t chk_sampled_evicting_fills = 0;
+
   explicit hawkeye(CACHE* cache);
 
   bool is_sampled_set(long set) const;

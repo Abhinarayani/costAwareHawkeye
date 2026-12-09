@@ -73,6 +73,7 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
   (void)type;
 
   auto s = static_cast<std::size_t>(set);
+  ++chk_find_victim_calls;
 
   // Look for a maxRRPV (cache-averse) line
   for (long i = 0; i < NUM_WAY; i++) {
@@ -94,6 +95,7 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
 
   if (is_sampled_set(set)) {
     auto v = static_cast<std::size_t>(lru_victim);
+    ++chk_detrains;
     if (prefetched[s][v])
       prefetch_predictor->decrement(signatures[s][v]);
     else
@@ -108,6 +110,9 @@ void hawkeye::update_replacement_state(uint32_t triggering_cpu, long set, long w
 {
   (void)triggering_cpu;
   (void)victim_addr;
+
+  if (!hit && way == NUM_WAY)
+    ++chk_miss_tagcheck_calls;
 
   auto s = static_cast<std::size_t>(set);
   auto w = static_cast<std::size_t>(way);
@@ -228,11 +233,28 @@ void hawkeye::replacement_final_stats()
   std::cout << "OPTgen hits: " << hits << std::endl;
   if (accesses > 0)
     std::cout << "OPTgen hit rate: " << 100.0 * static_cast<double>(hits) / static_cast<double>(accesses) << "%" << std::endl;
+
+  long sampled_sets = 0;
+  for (long i = 0; i < NUM_SET; i++)
+    sampled_sets += is_sampled_set(i) ? 1 : 0;
+  std::cout << "Hawkeye check: sampled_sets " << sampled_sets << std::endl;
+  std::cout << "Hawkeye check: miss_tagcheck_calls " << chk_miss_tagcheck_calls << std::endl;
+  std::cout << "Hawkeye check: find_victim_calls " << chk_find_victim_calls << std::endl;
+  std::cout << "Hawkeye check: detrains " << chk_detrains << std::endl;
+  std::cout << "Hawkeye check: fills " << chk_fills << std::endl;
+  std::cout << "Hawkeye check: evicting_fills " << chk_evicting_fills << std::endl;
+  std::cout << "Hawkeye check: sampled_evicting_fills " << chk_sampled_evicting_fills << std::endl;
   std::cout << std::endl;
 }
 
 void hawkeye::replacement_cache_fill(uint32_t triggering_cpu, long set, long way, champsim::address full_addr, champsim::address ip,
                                      champsim::address victim_addr, access_type type)
 {
+  ++chk_fills;
+  if (victim_addr != champsim::address{}) {
+    ++chk_evicting_fills;
+    if (is_sampled_set(set))
+      ++chk_sampled_evicting_fills;
+  }
   update_replacement_state(triggering_cpu, set, way, full_addr, ip, victim_addr, type, 0);
 }
