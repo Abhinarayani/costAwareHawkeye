@@ -7,15 +7,16 @@
 #include <vector>
 
 #include "cache.h"
+#include "hawkeye_params.h"
 #include "hawkeye_predictor.h"
 #include "modules.h"
 #include "optgen.h"
 
 struct hawkeye : public champsim::modules::replacement {
-  static constexpr uint32_t maxRRPV = 7;
-  static constexpr uint64_t TIMER_SIZE = 1024;
-  static constexpr unsigned short MAX_SHCT = 31;
-  static constexpr unsigned int SAMPLER_WAYS = 8;
+  static constexpr uint32_t maxRRPV = hawkeye_params::MAX_RRPV;
+  static constexpr uint64_t TIMER_SIZE = hawkeye_params::TIMER_SIZE;
+  static constexpr unsigned short MAX_SHCT = hawkeye_params::MAX_SHCT;
+  static constexpr unsigned int SAMPLER_WAYS = hawkeye_params::SAMPLER_WAYS;
 
   long NUM_SET;
   long NUM_WAY;

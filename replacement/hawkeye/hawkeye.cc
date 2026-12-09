@@ -14,19 +14,20 @@ uint64_t bits_u64(uint64_t x, unsigned int i, unsigned int l) { return (x >> i) 
 
 hawkeye::hawkeye(CACHE* cache)
     : replacement(cache), NUM_SET(cache->NUM_SET), NUM_WAY(cache->NUM_WAY), num_cores(NUM_CPUS),
-      sample_bits((NUM_CPUS > 1) ? 8 : 6), sampler_sets((2800 * NUM_CPUS) / SAMPLER_WAYS),
+      sample_bits((NUM_CPUS > 1) ? hawkeye_params::SAMPLE_BITS_MULTICORE : hawkeye_params::SAMPLE_BITS_1CORE),
+      sampler_sets((hawkeye_params::SAMPLER_ENTRIES_PER_CORE * NUM_CPUS) / SAMPLER_WAYS),
       rrpv(static_cast<std::size_t>(NUM_SET), std::vector<uint32_t>(static_cast<std::size_t>(NUM_WAY), maxRRPV)),
       perset_mytimer(static_cast<std::size_t>(NUM_SET), 0),
       signatures(static_cast<std::size_t>(NUM_SET), std::vector<uint64_t>(static_cast<std::size_t>(NUM_WAY), 0)),
       prefetched(static_cast<std::size_t>(NUM_SET), std::vector<bool>(static_cast<std::size_t>(NUM_WAY), false)),
       perset_optgen(static_cast<std::size_t>(NUM_SET)), addr_history(sampler_sets), pending_detrain(static_cast<std::size_t>(NUM_SET), -1)
 {
-  uint64_t shct_size = (num_cores > 1) ? (1ULL << 14) : (1ULL << 11);
+  uint64_t shct_size = (num_cores > 1) ? (1ULL << hawkeye_params::SHCT_BITS_MULTICORE) : (1ULL << hawkeye_params::SHCT_BITS_1CORE);
   demand_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
   prefetch_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
 
   for (long i = 0; i < NUM_SET; i++) {
-    perset_optgen[static_cast<std::size_t>(i)].init(static_cast<uint64_t>(NUM_WAY - 2));
+    perset_optgen.at(static_cast<std::size_t>(i)).init(static_cast<uint64_t>(NUM_WAY) - hawkeye_params::OPTGEN_CAPACITY_REDUCTION);
   }
 
   std::cout << "Initialize Hawkeye state (sets=" << NUM_SET << ", ways=" << NUM_WAY << ", cores=" << num_cores << ")" << std::endl;
@@ -43,18 +44,18 @@ bool hawkeye::is_sampled_set(long set) const
 void hawkeye::replace_addr_history_element(unsigned int sampler_set)
 {
   uint64_t lru_addr = 0;
-  for (auto it = addr_history[sampler_set].begin(); it != addr_history[sampler_set].end(); ++it) {
+  for (auto it = addr_history.at(sampler_set).begin(); it != addr_history.at(sampler_set).end(); ++it) {
     if (it->second.lru == (SAMPLER_WAYS - 1)) {
       lru_addr = it->first;
       break;
     }
   }
-  addr_history[sampler_set].erase(lru_addr);
+  addr_history.at(sampler_set).erase(lru_addr);
 }
 
 void hawkeye::update_addr_history_lru(unsigned int sampler_set, unsigned int curr_lru)
 {
-  for (auto it = addr_history[sampler_set].begin(); it != addr_history[sampler_set].end(); ++it) {
+  for (auto it = addr_history.at(sampler_set).begin(); it != addr_history.at(sampler_set).end(); ++it) {
     if (it->second.lru < curr_lru) {
       it->second.lru++;
       assert(it->second.lru < SAMPLER_WAYS);
@@ -93,11 +94,11 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
   start_measuring_if_warmup_ended();
   auto s = static_cast<std::size_t>(set);
   ++chk_find_victim_calls;
-  pending_detrain[s] = -1;
+  pending_detrain.at(s) = -1;
 
   // Look for a maxRRPV (cache-averse) line
   for (long i = 0; i < NUM_WAY; i++) {
-    if (rrpv[s][static_cast<std::size_t>(i)] == maxRRPV)
+    if (rrpv.at(s).at(static_cast<std::size_t>(i)) == maxRRPV)
       return i;
   }
 
@@ -105,8 +106,8 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
   uint32_t max_rrip = 0;
   long lru_victim = -1;
   for (long i = 0; i < NUM_WAY; i++) {
-    if (rrpv[s][static_cast<std::size_t>(i)] >= max_rrip) {
-      max_rrip = rrpv[s][static_cast<std::size_t>(i)];
+    if (rrpv.at(s).at(static_cast<std::size_t>(i)) >= max_rrip) {
+      max_rrip = rrpv.at(s).at(static_cast<std::size_t>(i));
       lru_victim = i;
     }
   }
@@ -116,7 +117,7 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
   // The predictor is trained negatively on friendly evictions in sampled sets; record it here, apply it at fill
   if (is_sampled_set(set)) {
     ++chk_detrain_decisions;
-    pending_detrain[s] = lru_victim;
+    pending_detrain.at(s) = lru_victim;
   }
 
   return lru_victim;
@@ -155,9 +156,9 @@ void hawkeye::hawkeye_update(uint32_t triggering_cpu, long set, long way, champs
 
   if (type == access_type::PREFETCH) {
     if (!hit)
-      prefetched[s][w] = true;
+      prefetched.at(s).at(w) = true;
   } else {
-    prefetched[s][w] = false;
+    prefetched.at(s).at(w) = false;
   }
 
   // Ignore writebacks
@@ -165,91 +166,91 @@ void hawkeye::hawkeye_update(uint32_t triggering_cpu, long set, long way, champs
     return;
 
   if (is_sampled_set(set)) {
-    uint64_t curr_quanta = perset_mytimer[s] % OPTGEN_VECTOR_SIZE;
+    uint64_t curr_quanta = perset_mytimer.at(s) % OPTGEN_VECTOR_SIZE;
 
     uint32_t sampler_set = static_cast<uint32_t>((paddr >> 6) % sampler_sets);
     uint64_t sampler_tag = hawkeye_crc(paddr >> 12) % 256;
     assert(sampler_set < sampler_sets);
 
-    if ((addr_history[sampler_set].find(sampler_tag) != addr_history[sampler_set].end()) && (type != access_type::PREFETCH)) {
-      unsigned int curr_timer = static_cast<unsigned int>(perset_mytimer[s]);
-      if (curr_timer < addr_history[sampler_set][sampler_tag].last_quanta)
+    if ((addr_history.at(sampler_set).find(sampler_tag) != addr_history.at(sampler_set).end()) && (type != access_type::PREFETCH)) {
+      unsigned int curr_timer = static_cast<unsigned int>(perset_mytimer.at(s));
+      if (curr_timer < addr_history.at(sampler_set)[sampler_tag].last_quanta)
         curr_timer += TIMER_SIZE;
-      bool wrap = ((curr_timer - addr_history[sampler_set][sampler_tag].last_quanta) > OPTGEN_VECTOR_SIZE);
-      uint64_t last_quanta = addr_history[sampler_set][sampler_tag].last_quanta % OPTGEN_VECTOR_SIZE;
+      bool wrap = ((curr_timer - addr_history.at(sampler_set)[sampler_tag].last_quanta) > OPTGEN_VECTOR_SIZE);
+      uint64_t last_quanta = addr_history.at(sampler_set)[sampler_tag].last_quanta % OPTGEN_VECTOR_SIZE;
 
-      if (!wrap && perset_optgen[s].should_cache(curr_quanta, last_quanta)) {
-        if (addr_history[sampler_set][sampler_tag].prefetched)
-          prefetch_predictor->increment(addr_history[sampler_set][sampler_tag].PC);
+      if (!wrap && perset_optgen.at(s).should_cache(curr_quanta, last_quanta)) {
+        if (addr_history.at(sampler_set)[sampler_tag].prefetched)
+          prefetch_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC);
         else
-          demand_predictor->increment(addr_history[sampler_set][sampler_tag].PC);
+          demand_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC);
       } else {
-        if (addr_history[sampler_set][sampler_tag].prefetched)
-          prefetch_predictor->decrement(addr_history[sampler_set][sampler_tag].PC);
+        if (addr_history.at(sampler_set)[sampler_tag].prefetched)
+          prefetch_predictor->decrement(addr_history.at(sampler_set)[sampler_tag].PC);
         else
-          demand_predictor->decrement(addr_history[sampler_set][sampler_tag].PC);
+          demand_predictor->decrement(addr_history.at(sampler_set)[sampler_tag].PC);
       }
 
-      perset_optgen[s].add_access(curr_quanta);
-      update_addr_history_lru(sampler_set, addr_history[sampler_set][sampler_tag].lru);
-      addr_history[sampler_set][sampler_tag].prefetched = false;
-    } else if (addr_history[sampler_set].find(sampler_tag) == addr_history[sampler_set].end()) {
-      if (addr_history[sampler_set].size() == SAMPLER_WAYS)
+      perset_optgen.at(s).add_access(curr_quanta);
+      update_addr_history_lru(sampler_set, addr_history.at(sampler_set)[sampler_tag].lru);
+      addr_history.at(sampler_set)[sampler_tag].prefetched = false;
+    } else if (addr_history.at(sampler_set).find(sampler_tag) == addr_history.at(sampler_set).end()) {
+      if (addr_history.at(sampler_set).size() == SAMPLER_WAYS)
         replace_addr_history_element(sampler_set);
 
-      assert(addr_history[sampler_set].size() < SAMPLER_WAYS);
-      addr_history[sampler_set][sampler_tag].init(static_cast<unsigned int>(curr_quanta));
+      assert(addr_history.at(sampler_set).size() < SAMPLER_WAYS);
+      addr_history.at(sampler_set)[sampler_tag].init(static_cast<unsigned int>(curr_quanta));
 
       if (type == access_type::PREFETCH) {
-        addr_history[sampler_set][sampler_tag].mark_prefetch();
-        perset_optgen[s].add_prefetch(curr_quanta);
+        addr_history.at(sampler_set)[sampler_tag].mark_prefetch();
+        perset_optgen.at(s).add_prefetch(curr_quanta);
       } else {
-        perset_optgen[s].add_access(curr_quanta);
+        perset_optgen.at(s).add_access(curr_quanta);
       }
       update_addr_history_lru(sampler_set, SAMPLER_WAYS - 1);
     } else {
-      assert(addr_history[sampler_set].find(sampler_tag) != addr_history[sampler_set].end());
-      uint64_t last_quanta = addr_history[sampler_set][sampler_tag].last_quanta % OPTGEN_VECTOR_SIZE;
-      if (perset_mytimer[s] - addr_history[sampler_set][sampler_tag].last_quanta < 5 * num_cores) {
-        if (perset_optgen[s].should_cache(curr_quanta, last_quanta)) {
-          if (addr_history[sampler_set][sampler_tag].prefetched)
-            prefetch_predictor->increment(addr_history[sampler_set][sampler_tag].PC);
+      assert(addr_history.at(sampler_set).find(sampler_tag) != addr_history.at(sampler_set).end());
+      uint64_t last_quanta = addr_history.at(sampler_set)[sampler_tag].last_quanta % OPTGEN_VECTOR_SIZE;
+      if (perset_mytimer.at(s) - addr_history.at(sampler_set)[sampler_tag].last_quanta < 5 * num_cores) {
+        if (perset_optgen.at(s).should_cache(curr_quanta, last_quanta)) {
+          if (addr_history.at(sampler_set)[sampler_tag].prefetched)
+            prefetch_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC);
           else
-            demand_predictor->increment(addr_history[sampler_set][sampler_tag].PC);
+            demand_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC);
         }
       }
 
-      addr_history[sampler_set][sampler_tag].mark_prefetch();
-      perset_optgen[s].add_prefetch(curr_quanta);
-      update_addr_history_lru(sampler_set, addr_history[sampler_set][sampler_tag].lru);
+      addr_history.at(sampler_set)[sampler_tag].mark_prefetch();
+      perset_optgen.at(s).add_prefetch(curr_quanta);
+      update_addr_history_lru(sampler_set, addr_history.at(sampler_set)[sampler_tag].lru);
     }
 
     bool new_prediction = (type == access_type::PREFETCH) ? prefetch_predictor->get_prediction(PC) : demand_predictor->get_prediction(PC);
-    addr_history[sampler_set][sampler_tag].update(static_cast<unsigned int>(perset_mytimer[s]), PC, new_prediction);
-    addr_history[sampler_set][sampler_tag].lru = 0;
-    perset_mytimer[s] = (perset_mytimer[s] + 1) % TIMER_SIZE;
+    addr_history.at(sampler_set)[sampler_tag].update(static_cast<unsigned int>(perset_mytimer.at(s)), PC, new_prediction);
+    addr_history.at(sampler_set)[sampler_tag].lru = 0;
+    perset_mytimer.at(s) = (perset_mytimer.at(s) + 1) % TIMER_SIZE;
   }
 
   bool new_prediction = (type == access_type::PREFETCH) ? prefetch_predictor->get_prediction(PC) : demand_predictor->get_prediction(PC);
-  signatures[s][w] = PC;
+  signatures.at(s).at(w) = PC;
 
   if (!new_prediction) {
-    rrpv[s][w] = maxRRPV;
+    rrpv.at(s).at(w) = maxRRPV;
   } else {
-    rrpv[s][w] = 0;
+    rrpv.at(s).at(w) = 0;
     if (!hit) {
       bool saturated = false;
       for (long i = 0; i < NUM_WAY; i++) {
-        if (rrpv[s][static_cast<std::size_t>(i)] == maxRRPV - 1)
+        if (rrpv.at(s).at(static_cast<std::size_t>(i)) == maxRRPV - 1)
           saturated = true;
       }
 
       for (long i = 0; i < NUM_WAY; i++) {
-        if (!saturated && rrpv[s][static_cast<std::size_t>(i)] < maxRRPV - 1)
-          rrpv[s][static_cast<std::size_t>(i)]++;
+        if (!saturated && rrpv.at(s).at(static_cast<std::size_t>(i)) < maxRRPV - 1)
+          rrpv.at(s).at(static_cast<std::size_t>(i))++;
       }
     }
-    rrpv[s][w] = 0;
+    rrpv.at(s).at(w) = 0;
   }
 }
 
@@ -258,8 +259,8 @@ void hawkeye::replacement_final_stats()
   uint64_t hits = 0;
   uint64_t accesses = 0;
   for (long i = 0; i < NUM_SET; i++) {
-    accesses += perset_optgen[static_cast<std::size_t>(i)].access;
-    hits += perset_optgen[static_cast<std::size_t>(i)].get_num_opt_hits();
+    accesses += perset_optgen.at(static_cast<std::size_t>(i)).access;
+    hits += perset_optgen.at(static_cast<std::size_t>(i)).get_num_opt_hits();
   }
 
   std::cout << "Hawkeye statistics below cover the measured region only (cleared at end of warmup: " << (measuring ? "yes" : "no") << ")" << std::endl;
@@ -295,15 +296,15 @@ void hawkeye::replacement_cache_fill(uint32_t triggering_cpu, long set, long way
 
   // Detrain once for the friendly line really being replaced; signatures/prefetched still describe it here
   auto s = static_cast<std::size_t>(set);
-  if (pending_detrain[s] == way) {
+  if (pending_detrain.at(s) == way) {
     auto v = static_cast<std::size_t>(way);
     ++chk_detrains;
-    if (prefetched[s][v])
-      prefetch_predictor->decrement(signatures[s][v]);
+    if (prefetched.at(s).at(v))
+      prefetch_predictor->decrement(signatures.at(s).at(v));
     else
-      demand_predictor->decrement(signatures[s][v]);
+      demand_predictor->decrement(signatures.at(s).at(v));
   }
-  pending_detrain[s] = -1;
+  pending_detrain.at(s) = -1;
 
   hawkeye_update(triggering_cpu, set, way, full_addr, ip, type, false);
 }
