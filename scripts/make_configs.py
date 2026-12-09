@@ -6,7 +6,7 @@ Every generated file is the base with only these fields changed, so all binaries
   LLC.replacement      <policy>
   physical_memory      tCAS / tRCD / tRP for the memory model (flat: as in the base; ddr: ChampSim default DDR timings)
 
-Usage: scripts/make_configs.py [policy ...]        (default: lru hawkeye)
+Usage: scripts/make_configs.py [policy ...]        (default: lru hawkeye hawkeye_cost)
 Output: configs/cah/<memory>_<policy>.json
 """
 import copy
@@ -27,7 +27,7 @@ MEMORY = {
 
 
 def main():
-    policies = sys.argv[1:] or ["lru", "hawkeye"]
+    policies = sys.argv[1:] or ["lru", "hawkeye", "hawkeye_cost"]
     base = json.loads(BASE.read_text())
     OUT.mkdir(parents=True, exist_ok=True)
     for memory, timings in MEMORY.items():
