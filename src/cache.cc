@@ -221,6 +221,13 @@ bool CACHE::handle_fill(const fill_type& fill)
                                                   evicting_address, fill.data_promise->pf_metadata);
   last_fill_mlp_cost = static_cast<uint32_t>(fill.mlp_cost);
   last_fill_is_demand = is_mlp_demand(fill.type);
+  // During warmup ChampSim's memory answers instantly, so costs measured then are meaningless
+  last_fill_mlp_cost_valid = mlp_cost_active && !warmup && last_fill_is_demand;
+  if (last_fill_mlp_cost_valid) {
+    ++mlp_stat_fills;
+    mlp_stat_sum += fill.mlp_cost;
+    ++mlp_stat_hist.at(std::min<std::size_t>(last_fill_mlp_cost / MLP_COST_BIN, MLP_COST_BINS - 1));
+  }
   impl_replacement_cache_fill(fill.cpu, get_set_index(fill.address), way_idx, module_address(fill), fill.ip, evicting_address, fill.type);
 
   if (way != set_end) {
@@ -233,6 +240,7 @@ bool CACHE::handle_fill(const fill_type& fill)
     }
 
     *way = fill_block(fill, metadata_thru);
+    way->mlp_cost_valid = last_fill_mlp_cost_valid;
   }
 
   // COLLECT STATS
@@ -427,6 +435,8 @@ bool CACHE::is_mlp_demand(access_type type)
 void CACHE::update_mlp_cost()
 {
   // Algorithm 1: each cycle, every outstanding demand miss accrues 1/N, N = number of outstanding demand misses
+  if (!mlp_cost_active)
+    return;
   auto is_demand = [](const auto& entry) { return is_mlp_demand(entry.type); };
   const auto num_demand = std::count_if(std::cbegin(MSHR), std::cend(MSHR), is_demand);
   if (num_demand == 0)
@@ -861,6 +871,7 @@ void CACHE::impl_replacement_final_stats() const { repl_module_pimpl->impl_repla
 
 void CACHE::initialize()
 {
+  mlp_cost_active = (NAME == "LLC");
   impl_prefetcher_initialize();
   impl_initialize_replacement();
 }
@@ -876,6 +887,10 @@ void CACHE::begin_phase()
   roi_stats = new_roi_stats;
   sim_stats = new_sim_stats;
 
+  mlp_stat_fills = 0;
+  mlp_stat_sum = 0.0;
+  mlp_stat_hist.fill(0);
+
   for (auto* ul : upper_levels) {
     channel_type::stats_type ul_new_roi_stats;
     channel_type::stats_type ul_new_sim_stats;
@@ -886,6 +901,15 @@ void CACHE::begin_phase()
 
 void CACHE::end_phase(unsigned finished_cpu)
 {
+  if (mlp_cost_active && !warmup) {
+    fmt::print("{} MLP-COST demand fills: {} average: {:.1f} cycles\n", NAME, mlp_stat_fills,
+               mlp_stat_fills > 0 ? mlp_stat_sum / static_cast<double>(mlp_stat_fills) : 0.0);
+    fmt::print("{} MLP-COST histogram ({}-cycle bins, last >= {}):", NAME, MLP_COST_BIN, MLP_COST_BIN * (MLP_COST_BINS - 1));
+    for (auto count : mlp_stat_hist)
+      fmt::print(" {}", count);
+    fmt::print("\n");
+  }
+
   finished_cpu = finished_cpu;
   roi_stats.total_miss_latency_cycles = sim_stats.total_miss_latency_cycles;
 

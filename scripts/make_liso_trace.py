@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Synthetic trace whose LLC misses never overlap, to measure the isolated-miss latency L_iso.
+"""Synthetic traces of LLC misses in groups of k that overlap only within the group.
+
+k = 1 (default): misses never overlap, to measure the isolated-miss latency L_iso.
+k > 1: k independent loads issued together, for the M2 cost-meter check (each should cost ~ L_iso / k).
 
 A chain of dependent loads (each reads the register the previous load wrote), each to a new 64-byte block, so every
 load misses in every cache level and only one LLC miss is outstanding at a time. 200 independent ALU instructions
@@ -7,7 +10,11 @@ after each load fill the 128-entry ROB, so the next load cannot even be dispatch
 and keep IPC above ChampSim's deadlock watchdog. Format: ChampSim input_instr, 64 bytes (same as the MLP baseline's
 make_synthetic_traces.py).
 
-Usage: scripts/make_liso_trace.py [output] [loads]   (default synthetic/isolated.champsimtrace.xz, 20000 loads)
+For k > 1 the loads of a group are independent of each other and of earlier groups (registers 1..k, no sources);
+the 200 filler instructions after each group are more than the 128-entry ROB, so the next group cannot enter the
+window before the previous group's loads retire.
+
+Usage: scripts/make_liso_trace.py [output] [groups] [k]   (default synthetic/isolated.champsimtrace.xz, 20000, 1)
 """
 import lzma
 import struct
@@ -29,13 +36,18 @@ def pack(ip, dest_regs, src_regs, src_mem):
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else "synthetic/isolated.champsimtrace.xz")
     loads = int(sys.argv[2]) if len(sys.argv) > 2 else 20000
+    k = int(sys.argv[3]) if len(sys.argv) > 3 else 1
     out.parent.mkdir(parents=True, exist_ok=True)
     filler = b"".join(pack(0x600000 + 4 * i, [], [], []) for i in range(FILLER))
     with lzma.open(out, "wb", preset=1) as f:
         for i in range(loads):
-            f.write(pack(0x400000, [REG_CHAIN], [REG_CHAIN], [BASE + i * BLOCK]))
+            if k == 1:
+                f.write(pack(0x400000, [REG_CHAIN], [REG_CHAIN], [BASE + i * BLOCK]))
+            else:
+                for j in range(k):
+                    f.write(pack(0x400000 + 4 * j, [1 + j], [], [BASE + (i * k + j) * BLOCK]))
             f.write(filler)
-    print(f"{out}: {loads} dependent loads, {loads * (FILLER + 1)} instructions")
+    print(f"{out}: {loads} groups of {k} loads, {loads * (FILLER + k)} instructions")
 
 
 if __name__ == "__main__":

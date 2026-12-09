@@ -183,6 +183,17 @@ public:
   // MLP-based cost of the fill currently being handled, visible to the replacement module during replacement_cache_fill()
   uint32_t last_fill_mlp_cost = 0;
   bool last_fill_is_demand = false;
+  bool last_fill_mlp_cost_valid = false; // demand miss into the LLC after warmup: the cost was really measured
+
+  // The cost meter runs in the LLC only (set in initialize() from NAME); other caches are unchanged
+  bool mlp_cost_active = false;
+
+  // Cost statistics for the measured phase (valid demand fills only), printed at the end of the phase
+  static constexpr uint32_t MLP_COST_BIN = 20;
+  static constexpr std::size_t MLP_COST_BINS = 40; // last bin collects everything >= 780 cycles
+  uint64_t mlp_stat_fills = 0;
+  double mlp_stat_sum = 0.0;
+  std::array<uint64_t, MLP_COST_BINS> mlp_stat_hist{};
 
   long operate() final;
   void initialize() final;

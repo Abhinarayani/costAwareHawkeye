@@ -32,7 +32,8 @@ struct cache_block {
 
   uint32_t pf_metadata = 0;
 
-  uint32_t mlp_cost = 0; // MLP-based cost (cycles) of the miss that brought this block in
+  uint32_t mlp_cost = 0;       // MLP-based cost (cycles) of the miss that brought this block in
+  bool mlp_cost_valid = false; // true only for a demand-miss fill into the LLC after warmup (cost measured)
 };
 } // namespace champsim
 
