@@ -2,6 +2,8 @@
 # Run every DPC-3 trace with every policy on the shared configuration.
 #   scripts/run_cah.sh <flat|ddr> [warmup] [sim] [jobs] [policy ...]
 #   defaults: warmup 50000000, sim 200000000, jobs = number of CPUs, policies lru hawkeye
+# A policy is a binary name (lru, hawkeye, hawkeye_cost, ...) or a cost-aware variant hc<lambda_q>[rand|inv]:
+#   hc2 = hawkeye_cost with CAH_LAMBDA_Q=2 (measured cost), hc2rand = random cost, hc2inv = inverted cost; lambda 0-3.
 # Output: results/m1/<memory>_w<warmup>_s<sim>/<trace>.<policy>.txt, then the summary (scripts/summarize_cah.py).
 # Runs whose log already holds a finished result are skipped, so an interrupted sweep can simply be restarted.
 set -euo pipefail
@@ -17,8 +19,23 @@ DIR="${TRACE_DIR:-$ROOT/traces}"
 OUT="results/m1/${MEM}_w${WARMUP}_s${SIM}"
 mkdir -p "$OUT"
 
+# Command prefix for a policy token: environment settings + binary
+command_for() {
+  case "$1" in
+    hc*)
+      [[ "$1" =~ ^hc([0-3])(rand|inv)?$ ]] || { echo "bad policy '$1': use hc0..hc3, optionally + rand or inv" >&2; return 1; }
+      local mode=measured
+      [ "${BASH_REMATCH[2]}" = rand ] && mode=random
+      [ "${BASH_REMATCH[2]}" = inv ] && mode=inverted
+      echo "CAH_LAMBDA_Q=${BASH_REMATCH[1]} CAH_COST_MODE=$mode bin/champsim_cah_${MEM}_hawkeye_cost" ;;
+    *) echo "bin/champsim_cah_${MEM}_$1" ;;
+  esac
+}
+
 for p in $POLICIES; do
-  [ -x "bin/champsim_cah_${MEM}_${p}" ] || { echo "missing bin/champsim_cah_${MEM}_${p}: run scripts/build_cah.sh first"; exit 1; }
+  cmd=$(command_for "$p") || exit 1
+  bin=${cmd##* }
+  [ -x "$bin" ] || { echo "missing $bin: run scripts/build_cah.sh first"; exit 1; }
 done
 
 jobs_list() {
@@ -26,7 +43,7 @@ jobs_list() {
     for p in $POLICIES; do
       log="$OUT/$t.$p.txt"
       grep -q "^CPU 0 cumulative IPC" "$log" 2>/dev/null && continue
-      echo "bin/champsim_cah_${MEM}_${p} -w $WARMUP -i $SIM $DIR/$t.champsimtrace.xz > $log 2>&1"
+      echo "$(command_for "$p") -w $WARMUP -i $SIM $DIR/$t.champsimtrace.xz > $log 2>&1"
     done
   done
 }

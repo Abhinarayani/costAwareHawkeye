@@ -1,9 +1,12 @@
 #ifndef REPLACEMENT_HAWKEYE_COST_H
 #define REPLACEMENT_HAWKEYE_COST_H
 
+#include <array>
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <random>
+#include <string>
 #include <vector>
 
 #include "cache.h"
@@ -11,6 +14,7 @@
 #include "../hawkeye/hawkeye_predictor.h"
 #include "modules.h"
 #include "../hawkeye/optgen.h"
+#include "hawkeye_cost_params.h"
 
 struct hawkeye_cost : public champsim::modules::replacement {
   static constexpr uint32_t maxRRPV = hawkeye_params::MAX_RRPV;
@@ -39,6 +43,23 @@ struct hawkeye_cost : public champsim::modules::replacement {
   // replacement_cache_fill, because a fill can fail after find_victim and be retried (fix H2).
   std::vector<long> pending_detrain;
 
+  // Cost-aware victim rule (see hawkeye_cost_params.h). Cost is read only when evicting in a non-sampled set whose
+  // lines are all friendly; training, prediction, insertion, aging and detraining are Hawkeye's, unchanged.
+  enum class cost_mode { measured, random, inverted };
+  double lambda_q;
+  double l_iso;
+  uint32_t cost_default;
+  cost_mode mode;
+  std::mt19937_64 rng;
+
+  std::vector<std::vector<uint8_t>> cost_q; // quantized cost of the miss that brought each line in (0..7)
+  std::vector<std::vector<bool>> cost_known; // false: cost_q is cost_default (warmup, writeback or prefetch fill)
+
+  // Per set: victim chosen by the cost rule and the victim plain Hawkeye would have chosen, -1 if the rule was not
+  // used. Statistics are taken in replacement_cache_fill, once per real eviction (a fill can be retried).
+  std::vector<long> pending_cost_victim;
+  std::vector<long> pending_plain_victim;
+
   // Statistics cover the measured region only: they are cleared the first time the cache is out of warmup
   bool measuring = false;
 
@@ -51,9 +72,22 @@ struct hawkeye_cost : public champsim::modules::replacement {
   uint64_t chk_evicting_fills = 0;      // fills that replaced a valid line
   uint64_t chk_sampled_evicting_fills = 0;
 
+  // Cost-rule statistics
+  uint64_t cst_fills_measured = 0;                                   // fills that stored a measured cost
+  uint64_t cst_fills_default = 0;                                    // fills that stored cost_default (no valid cost)
+  std::array<uint64_t, hawkeye_cost_params::COST_LEVELS> cst_fill_hist{}; // stored cost levels of measured fills
+  uint64_t cst_decisions = 0;      // evictions decided by the cost rule (non-sampled set, all lines friendly)
+  uint64_t cst_changed = 0;        // ... where the victim differs from plain Hawkeye's
+  uint64_t cst_victim_cost_sum = 0; // cost level of the evicted line
+  uint64_t cst_plain_cost_sum = 0;  // cost level of the line plain Hawkeye would have evicted
+  uint64_t cst_victim_default = 0;  // evicted line had no measured cost
+  std::array<uint64_t, hawkeye_params::MAX_RRPV> cst_rrpv_drop{}; // RRPV of plain victim - RRPV of actual victim
+
   explicit hawkeye_cost(CACHE* cache);
 
   bool is_sampled_set(long set) const;
+  uint8_t quantize(uint32_t cycles) const;
+  uint8_t cost_of_this_fill(bool& known);
   void replace_addr_history_element(unsigned int sampler_set);
   void update_addr_history_lru(unsigned int sampler_set, unsigned int curr_lru);
   void start_measuring_if_warmup_ended();

@@ -1,8 +1,11 @@
 #include "hawkeye_cost.h"
 
+#include <algorithm>
 #include <cassert>
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
+#include <stdexcept>
 
 #include "champsim.h"
 
@@ -10,6 +13,35 @@ namespace
 {
 uint64_t bitmask_u64(unsigned int l) { return (l == 64) ? ~0ULL : ((1ULL << l) - 1ULL); }
 uint64_t bits_u64(uint64_t x, unsigned int i, unsigned int l) { return (x >> i) & bitmask_u64(l); }
+
+std::string env_or(const char* name, const std::string& fallback)
+{
+  const char* v = std::getenv(name);
+  return (v != nullptr && *v != '\0') ? std::string{v} : fallback;
+}
+
+hawkeye_cost::cost_mode parse_mode(const std::string& s)
+{
+  if (s == "measured")
+    return hawkeye_cost::cost_mode::measured;
+  if (s == "random")
+    return hawkeye_cost::cost_mode::random;
+  if (s == "inverted")
+    return hawkeye_cost::cost_mode::inverted;
+  throw std::invalid_argument("CAH_COST_MODE must be measured, random or inverted, not '" + s + "'");
+}
+
+const char* mode_name(hawkeye_cost::cost_mode m)
+{
+  switch (m) {
+  case hawkeye_cost::cost_mode::random:
+    return "random";
+  case hawkeye_cost::cost_mode::inverted:
+    return "inverted";
+  default:
+    return "measured";
+  }
+}
 } // namespace
 
 hawkeye_cost::hawkeye_cost(CACHE* cache)
@@ -20,8 +52,25 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
       perset_mytimer(static_cast<std::size_t>(NUM_SET), 0),
       signatures(static_cast<std::size_t>(NUM_SET), std::vector<uint64_t>(static_cast<std::size_t>(NUM_WAY), 0)),
       prefetched(static_cast<std::size_t>(NUM_SET), std::vector<bool>(static_cast<std::size_t>(NUM_WAY), false)),
-      perset_optgen(static_cast<std::size_t>(NUM_SET)), addr_history(sampler_sets), pending_detrain(static_cast<std::size_t>(NUM_SET), -1)
+      perset_optgen(static_cast<std::size_t>(NUM_SET)), addr_history(sampler_sets), pending_detrain(static_cast<std::size_t>(NUM_SET), -1),
+      lambda_q(std::stod(env_or("CAH_LAMBDA_Q", std::to_string(hawkeye_cost_params::DEFAULT_LAMBDA_Q)))),
+      l_iso(std::stod(env_or("CAH_L_ISO", std::to_string(hawkeye_cost_params::DEFAULT_L_ISO)))),
+      cost_default(static_cast<uint32_t>(std::stoul(env_or("CAH_COST_DEFAULT", std::to_string(hawkeye_cost_params::DEFAULT_COST_DEFAULT))))),
+      mode(parse_mode(env_or("CAH_COST_MODE", "measured"))), rng(std::stoull(env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)))),
+      cost_q(static_cast<std::size_t>(NUM_SET), std::vector<uint8_t>(static_cast<std::size_t>(NUM_WAY), static_cast<uint8_t>(cost_default))),
+      cost_known(static_cast<std::size_t>(NUM_SET), std::vector<bool>(static_cast<std::size_t>(NUM_WAY), false)),
+      pending_cost_victim(static_cast<std::size_t>(NUM_SET), -1), pending_plain_victim(static_cast<std::size_t>(NUM_SET), -1)
 {
+  // No pinning (specification V5): a line at RRPV 6 with the highest cost must still be evicted before one at RRPV 0
+  if (lambda_q < 0.0 || lambda_q > hawkeye_cost_params::MAX_LAMBDA_Q)
+    throw std::invalid_argument("CAH_LAMBDA_Q must be between 0 and 3");
+  if (!(hawkeye_cost_params::RRPV_WEIGHT * (maxRRPV - 1) > lambda_q * hawkeye_cost_params::MAX_COST))
+    throw std::invalid_argument("CAH_LAMBDA_Q too large: a costly friendly line could never be evicted");
+  if (l_iso <= 0.0)
+    throw std::invalid_argument("CAH_L_ISO must be positive");
+  if (cost_default > hawkeye_cost_params::MAX_COST)
+    throw std::invalid_argument("CAH_COST_DEFAULT must be between 0 and 7");
+
   uint64_t shct_size = (num_cores > 1) ? (1ULL << hawkeye_params::SHCT_BITS_MULTICORE) : (1ULL << hawkeye_params::SHCT_BITS_1CORE);
   demand_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
   prefetch_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
@@ -31,6 +80,33 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
   }
 
   std::cout << "Initialize Hawkeye state (sets=" << NUM_SET << ", ways=" << NUM_WAY << ", cores=" << num_cores << ")" << std::endl;
+  std::cout << "Hawkeye-cost parameters: lambda_q " << lambda_q << " cost_mode " << mode_name(mode) << " l_iso " << l_iso << " cost_default "
+            << cost_default << " seed " << env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)) << std::endl;
+}
+
+uint8_t hawkeye_cost::quantize(uint32_t cycles) const
+{
+  auto level = static_cast<uint32_t>(std::floor(hawkeye_cost_params::COST_LEVELS * static_cast<double>(cycles) / l_iso));
+  return static_cast<uint8_t>(std::min(level, hawkeye_cost_params::MAX_COST));
+}
+
+// Cost level to store for the line being filled. The LLC sets last_fill_mlp_cost(_valid) just before calling
+// replacement_cache_fill; only demand misses after warmup have a measured cost (M2), every other fill gets cost_default.
+uint8_t hawkeye_cost::cost_of_this_fill(bool& known)
+{
+  known = intern_->last_fill_mlp_cost_valid;
+  if (!known) {
+    ++cst_fills_default;
+    return static_cast<uint8_t>(cost_default);
+  }
+  uint8_t q = quantize(intern_->last_fill_mlp_cost);
+  if (mode == cost_mode::random)
+    q = static_cast<uint8_t>(rng() % hawkeye_cost_params::COST_LEVELS);
+  else if (mode == cost_mode::inverted)
+    q = static_cast<uint8_t>(hawkeye_cost_params::MAX_COST - q);
+  ++cst_fills_measured;
+  ++cst_fill_hist.at(q);
+  return q;
 }
 
 bool hawkeye_cost::is_sampled_set(long set) const
@@ -79,6 +155,15 @@ void hawkeye_cost::start_measuring_if_warmup_ended()
   chk_fills = 0;
   chk_evicting_fills = 0;
   chk_sampled_evicting_fills = 0;
+  cst_fills_measured = 0;
+  cst_fills_default = 0;
+  cst_fill_hist.fill(0);
+  cst_decisions = 0;
+  cst_changed = 0;
+  cst_victim_cost_sum = 0;
+  cst_plain_cost_sum = 0;
+  cst_victim_default = 0;
+  cst_rrpv_drop.fill(0);
 }
 
 long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, const champsim::cache_block* current_set, champsim::address ip,
@@ -95,8 +180,10 @@ long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long 
   auto s = static_cast<std::size_t>(set);
   ++chk_find_victim_calls;
   pending_detrain.at(s) = -1;
+  pending_cost_victim.at(s) = -1;
+  pending_plain_victim.at(s) = -1;
 
-  // Look for a maxRRPV (cache-averse) line
+  // Look for a maxRRPV (cache-averse) line: plain Hawkeye, cost never used (specification V3)
   for (long i = 0; i < NUM_WAY; i++) {
     if (rrpv.at(s).at(static_cast<std::size_t>(i)) == maxRRPV)
       return i;
@@ -114,13 +201,31 @@ long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long 
 
   assert(lru_victim != -1);
 
-  // The predictor is trained negatively on friendly evictions in sampled sets; record it here, apply it at fill
+  // The predictor is trained negatively on friendly evictions in sampled sets; record it here, apply it at fill.
+  // Sampled sets always use plain Hawkeye's victim, so the cost rule never causes a detrain (specification V2, V9).
   if (is_sampled_set(set)) {
     ++chk_detrain_decisions;
     pending_detrain.at(s) = lru_victim;
+    return lru_victim;
   }
 
-  return lru_victim;
+  // Non-sampled set, all lines friendly: evict the highest RRPV_WEIGHT * rrpv - lambda_q * cost, ties to the last way
+  // (as plain Hawkeye). With lambda_q = 0 this is exactly plain Hawkeye's victim.
+  double best_score = -1e300;
+  long cost_victim = -1;
+  for (long i = 0; i < NUM_WAY; i++) {
+    auto w = static_cast<std::size_t>(i);
+    double score = hawkeye_cost_params::RRPV_WEIGHT * rrpv.at(s).at(w) - lambda_q * cost_q.at(s).at(w);
+    if (score >= best_score) {
+      best_score = score;
+      cost_victim = i;
+    }
+  }
+  assert(cost_victim != -1);
+
+  pending_cost_victim.at(s) = cost_victim;
+  pending_plain_victim.at(s) = lru_victim;
+  return cost_victim;
 }
 
 // ChampSim calls this on every tag check. For a miss it passes way == NUM_WAY (no line yet), because this module also
@@ -280,6 +385,21 @@ void hawkeye_cost::replacement_final_stats()
   std::cout << "Hawkeye check: fills " << chk_fills << std::endl;
   std::cout << "Hawkeye check: evicting_fills " << chk_evicting_fills << std::endl;
   std::cout << "Hawkeye check: sampled_evicting_fills " << chk_sampled_evicting_fills << std::endl;
+
+  auto avg = [](uint64_t sum, uint64_t n) { return n > 0 ? static_cast<double>(sum) / static_cast<double>(n) : 0.0; };
+  std::cout << "Hawkeye-cost: fills_measured " << cst_fills_measured << " fills_default " << cst_fills_default << std::endl;
+  std::cout << "Hawkeye-cost: stored cost levels 0-7:";
+  for (auto c : cst_fill_hist)
+    std::cout << " " << c;
+  std::cout << std::endl;
+  std::cout << "Hawkeye-cost: decisions " << cst_decisions << " changed " << cst_changed << std::endl;
+  std::cout << "Hawkeye-cost: average victim cost " << avg(cst_victim_cost_sum, cst_decisions) << " plain-Hawkeye victim cost "
+            << avg(cst_plain_cost_sum, cst_decisions) << std::endl;
+  std::cout << "Hawkeye-cost: victims without measured cost " << cst_victim_default << std::endl;
+  std::cout << "Hawkeye-cost: RRPV drop 0-6:";
+  for (auto c : cst_rrpv_drop)
+    std::cout << " " << c;
+  std::cout << std::endl;
   std::cout << std::endl;
 }
 
@@ -305,6 +425,27 @@ void hawkeye_cost::replacement_cache_fill(uint32_t triggering_cpu, long set, lon
       demand_predictor->decrement(signatures.at(s).at(v));
   }
   pending_detrain.at(s) = -1;
+
+  // Statistics of the cost rule, once per real eviction; cost_q and rrpv still describe the lines being compared
+  if (pending_cost_victim.at(s) == way) {
+    auto v = static_cast<std::size_t>(way);
+    auto p = static_cast<std::size_t>(pending_plain_victim.at(s));
+    ++cst_decisions;
+    if (v != p)
+      ++cst_changed;
+    cst_victim_cost_sum += cost_q.at(s).at(v);
+    cst_plain_cost_sum += cost_q.at(s).at(p);
+    if (!cost_known.at(s).at(v))
+      ++cst_victim_default;
+    assert(rrpv.at(s).at(p) >= rrpv.at(s).at(v));
+    ++cst_rrpv_drop.at(rrpv.at(s).at(p) - rrpv.at(s).at(v));
+  }
+  pending_cost_victim.at(s) = -1;
+  pending_plain_victim.at(s) = -1;
+
+  bool known = false;
+  cost_q.at(s).at(static_cast<std::size_t>(way)) = cost_of_this_fill(known);
+  cost_known.at(s).at(static_cast<std::size_t>(way)) = known;
 
   hawkeye_update(triggering_cpu, set, way, full_addr, ip, type, false);
 }
