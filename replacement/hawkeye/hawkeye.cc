@@ -62,6 +62,24 @@ void hawkeye::update_addr_history_lru(unsigned int sampler_set, unsigned int cur
   }
 }
 
+// ChampSim gives replacement modules no end-of-warmup hook, so the first call after warmup clears the statistics.
+// Only counters are touched: OPTgen occupancy, sampler, predictor and RRPV state carry over unchanged (fix H3).
+void hawkeye::start_measuring_if_warmup_ended()
+{
+  if (measuring || intern_->warmup)
+    return;
+  measuring = true;
+  for (auto& optgen : perset_optgen)
+    optgen.reset_stats();
+  chk_miss_tagcheck_calls = 0;
+  chk_find_victim_calls = 0;
+  chk_detrain_decisions = 0;
+  chk_detrains = 0;
+  chk_fills = 0;
+  chk_evicting_fills = 0;
+  chk_sampled_evicting_fills = 0;
+}
+
 long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, const champsim::cache_block* current_set, champsim::address ip,
                           champsim::address full_addr, access_type type)
 {
@@ -72,6 +90,7 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
   (void)full_addr;
   (void)type;
 
+  start_measuring_if_warmup_ended();
   auto s = static_cast<std::size_t>(set);
   ++chk_find_victim_calls;
   pending_detrain[s] = -1;
@@ -110,6 +129,7 @@ void hawkeye::update_replacement_state(uint32_t triggering_cpu, long set, long w
                                        champsim::address victim_addr, access_type type, uint8_t hit)
 {
   (void)victim_addr;
+  start_measuring_if_warmup_ended();
 
   if (!hit) {
     ++chk_miss_tagcheck_calls;
@@ -242,6 +262,7 @@ void hawkeye::replacement_final_stats()
     hits += perset_optgen[static_cast<std::size_t>(i)].get_num_opt_hits();
   }
 
+  std::cout << "Hawkeye statistics below cover the measured region only (cleared at end of warmup: " << (measuring ? "yes" : "no") << ")" << std::endl;
   std::cout << "OPTgen accesses: " << accesses << std::endl;
   std::cout << "OPTgen hits: " << hits << std::endl;
   if (accesses > 0)
@@ -264,6 +285,7 @@ void hawkeye::replacement_final_stats()
 void hawkeye::replacement_cache_fill(uint32_t triggering_cpu, long set, long way, champsim::address full_addr, champsim::address ip,
                                      champsim::address victim_addr, access_type type)
 {
+  start_measuring_if_warmup_ended();
   ++chk_fills;
   if (victim_addr != champsim::address{}) {
     ++chk_evicting_fills;

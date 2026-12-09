@@ -58,6 +58,17 @@ case "$STEP" in
     check "detrains <= detrain decisions (retried fills no longer detrain again)" '[ "$(val detrains)" -le "$(val detrain_decisions)" ]'
     check "detraining still happens (> 0)" '[ "$(val detrains)" -gt 0 ]'
     ;;
+  D|E)
+    # Statistics/robustness only: the run must be identical to commit C's run on the same trace
+    REF="$OUT/C.$(basename "$TRACE" .champsimtrace.xz).hawkeye.txt"
+    if [ -f "$REF" ]; then
+      ref_cycles=$(grep -m1 "^CPU 0 cumulative IPC" "$REF" | awk '{print $NF}')
+      check "cycles identical to commit C ($ref_cycles)" '[ "$cycles" = "$ref_cycles" ]'
+    else
+      echo "FAIL  no commit C log at $REF: run scripts/check_m0.sh C first"; fail=1
+    fi
+    check "statistics cleared at end of warmup" 'grep -q "cleared at end of warmup: yes" "$LOG"'
+    ;;
   *)
     echo "No automatic checks defined yet for step $STEP; compare the numbers above with the plan."
     ;;

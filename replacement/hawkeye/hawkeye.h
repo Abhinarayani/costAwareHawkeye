@@ -38,6 +38,9 @@ struct hawkeye : public champsim::modules::replacement {
   // replacement_cache_fill, because a fill can fail after find_victim and be retried (fix H2).
   std::vector<long> pending_detrain;
 
+  // Statistics cover the measured region only: they are cleared the first time the cache is out of warmup
+  bool measuring = false;
+
   // Check counters (statistics only; they never affect a decision)
   uint64_t chk_miss_tagcheck_calls = 0; // update_replacement_state called at tag check for a miss (ignored since fix H1)
   uint64_t chk_find_victim_calls = 0;   // find_victim calls (a retried fill calls it again)
@@ -52,6 +55,7 @@ struct hawkeye : public champsim::modules::replacement {
   bool is_sampled_set(long set) const;
   void replace_addr_history_element(unsigned int sampler_set);
   void update_addr_history_lru(unsigned int sampler_set, unsigned int curr_lru);
+  void start_measuring_if_warmup_ended();
   void hawkeye_update(uint32_t triggering_cpu, long set, long way, champsim::address full_addr, champsim::address ip, access_type type, bool hit);
 
   long find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, const champsim::cache_block* current_set, champsim::address ip,

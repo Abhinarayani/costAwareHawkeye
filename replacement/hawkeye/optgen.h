@@ -92,6 +92,14 @@ struct OPTgen {
   }
 
   uint64_t get_num_opt_hits() const { return num_cache; }
+
+  // Statistics only: clear the counters (not the occupancy vector) at the end of warmup
+  void reset_stats()
+  {
+    num_cache = 0;
+    num_dont_cache = 0;
+    access = 0;
+  }
 };
 
 #endif
