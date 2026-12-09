@@ -105,14 +105,29 @@ long hawkeye::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, 
   return lru_victim;
 }
 
+// ChampSim calls this on every tag check. For a miss it passes way == NUM_WAY (no line yet), because this module also
+// defines replacement_cache_fill. The CRC2 Hawkeye expects to be called only on hits and fills, so a miss is ignored
+// here and handled once, at fill time, through replacement_cache_fill (fix H1).
 void hawkeye::update_replacement_state(uint32_t triggering_cpu, long set, long way, champsim::address full_addr, champsim::address ip,
                                        champsim::address victim_addr, access_type type, uint8_t hit)
 {
-  (void)triggering_cpu;
   (void)victim_addr;
 
-  if (!hit && way == NUM_WAY)
+  if (!hit) {
     ++chk_miss_tagcheck_calls;
+    return;
+  }
+  hawkeye_update(triggering_cpu, set, way, full_addr, ip, type, true);
+}
+
+// Hawkeye's per-access work (the CRC2 UpdateReplacementState): training in sampled sets, prediction, RRPV and aging.
+// Called once per hit and once per fill.
+void hawkeye::hawkeye_update(uint32_t triggering_cpu, long set, long way, champsim::address full_addr, champsim::address ip, access_type type,
+                             bool hit)
+{
+  (void)triggering_cpu;
+  assert(set >= 0 && set < NUM_SET);
+  assert(way >= 0 && way < NUM_WAY);
 
   auto s = static_cast<std::size_t>(set);
   auto w = static_cast<std::size_t>(way);
@@ -256,5 +271,5 @@ void hawkeye::replacement_cache_fill(uint32_t triggering_cpu, long set, long way
     if (is_sampled_set(set))
       ++chk_sampled_evicting_fills;
   }
-  update_replacement_state(triggering_cpu, set, way, full_addr, ip, victim_addr, type, 0);
+  hawkeye_update(triggering_cpu, set, way, full_addr, ip, type, false);
 }

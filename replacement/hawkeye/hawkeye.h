@@ -35,7 +35,7 @@ struct hawkeye : public champsim::modules::replacement {
   std::vector<std::map<uint64_t, ADDR_INFO>> addr_history;
 
   // Check counters (statistics only; they never affect a decision)
-  uint64_t chk_miss_tagcheck_calls = 0; // update_replacement_state called at tag check for a miss (way == NUM_WAY)
+  uint64_t chk_miss_tagcheck_calls = 0; // update_replacement_state called at tag check for a miss (ignored since fix H1)
   uint64_t chk_find_victim_calls = 0;   // find_victim calls (a retried fill calls it again)
   uint64_t chk_detrains = 0;            // predictor decrements made in find_victim
   uint64_t chk_fills = 0;               // replacement_cache_fill calls
@@ -47,6 +47,7 @@ struct hawkeye : public champsim::modules::replacement {
   bool is_sampled_set(long set) const;
   void replace_addr_history_element(unsigned int sampler_set);
   void update_addr_history_lru(unsigned int sampler_set, unsigned int curr_lru);
+  void hawkeye_update(uint32_t triggering_cpu, long set, long way, champsim::address full_addr, champsim::address ip, access_type type, bool hit);
 
   long find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, const champsim::cache_block* current_set, champsim::address ip,
                    champsim::address full_addr, access_type type);

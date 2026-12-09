@@ -16,7 +16,7 @@ LOG="$OUT/$STEP.$(basename "$TRACE" .champsimtrace.xz).hawkeye.txt"
 
 echo "commit: $(git rev-parse --short HEAD) ($(git log -1 --format=%s))"
 ./config.sh hawkeye_config.json >/dev/null
-make -j"$(nproc)" >/dev/null
+make -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)" >/dev/null
 bin/champsim_hawkeye -w $WARMUP -i $SIM "$TRACE" >"$LOG" 2>&1
 echo "log: $LOG"
 
@@ -43,6 +43,14 @@ case "$STEP" in
     check "sampled sets = 32" '[ "$(val sampled_sets)" = 32 ]'
     check "bug H1 visible: miss-time update calls > 0" '[ "$(val miss_tagcheck_calls)" -gt 0 ]'
     check "bug H2 measured: find_victim calls >= evicting fills" '[ "$(val find_victim_calls)" -ge "$(val evicting_fills)" ]'
+    ;;
+  B)
+    # H1 fixed: miss-time calls still arrive but are ignored, so OPTgen sees each access once
+    check "miss-time calls arrive and are ignored (> 0)" '[ "$(val miss_tagcheck_calls)" -gt 0 ]'
+    if [ "$TRACE" = traces/429.mcf-184B.champsimtrace.xz ]; then
+      check "OPTgen accesses about one per sampled access (14000-20000; was 32085)" '[ "$optgen_acc" -ge 14000 ] && [ "$optgen_acc" -le 20000 ]'
+      check "results differ from the pre-fix run (fix took effect)" '[ "$cycles" != 107401657 ]'
+    fi
     ;;
   *)
     echo "No automatic checks defined yet for step $STEP; compare the numbers above with the plan."
