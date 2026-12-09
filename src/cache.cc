@@ -122,6 +122,7 @@ CACHE::fill_type CACHE::fill_type::merge(fill_type predecessor, fill_type succes
   retval.instr_depend_on_me = merged_instr;
   retval.to_return = merged_return;
   retval.data_promise = predecessor.data_promise;
+  retval.mlp_cost = predecessor.mlp_cost;
 
   if constexpr (champsim::debug_print) {
     if (successor.type == access_type::PREFETCH) {
@@ -148,6 +149,7 @@ auto CACHE::fill_block(fill_type fill, uint32_t metadata) -> BLOCK
   to_fill.v_address = fill.v_address;
   to_fill.data = fill.data_promise->data;
   to_fill.pf_metadata = metadata;
+  to_fill.mlp_cost = static_cast<uint32_t>(fill.mlp_cost);
 
   return to_fill;
 }
@@ -217,6 +219,8 @@ bool CACHE::handle_fill(const fill_type& fill)
 
   auto metadata_thru = impl_prefetcher_cache_fill(module_address(fill), get_set_index(fill.address), way_idx, (fill.type == access_type::PREFETCH),
                                                   evicting_address, fill.data_promise->pf_metadata);
+  last_fill_mlp_cost = static_cast<uint32_t>(fill.mlp_cost);
+  last_fill_is_demand = is_mlp_demand(fill.type);
   impl_replacement_cache_fill(fill.cpu, get_set_index(fill.address), way_idx, module_address(fill), fill.ip, evicting_address, fill.type);
 
   if (way != set_end) {
@@ -414,9 +418,32 @@ auto CACHE::initiate_tag_check(champsim::channel* ul)
   };
 }
 
+bool CACHE::is_mlp_demand(access_type type)
+{
+  // Instruction, load, and store misses count as demand misses; prefetches and writebacks do not
+  return type == access_type::LOAD || type == access_type::RFO || type == access_type::TRANSLATION;
+}
+
+void CACHE::update_mlp_cost()
+{
+  // Algorithm 1: each cycle, every outstanding demand miss accrues 1/N, N = number of outstanding demand misses
+  auto is_demand = [](const auto& entry) { return is_mlp_demand(entry.type); };
+  const auto num_demand = std::count_if(std::cbegin(MSHR), std::cend(MSHR), is_demand);
+  if (num_demand == 0)
+    return;
+
+  const double share = 1.0 / static_cast<double>(num_demand);
+  for (auto& entry : MSHR) {
+    if (is_demand(entry))
+      entry.mlp_cost += share;
+  }
+}
+
 long CACHE::operate()
 {
   long progress{0};
+
+  update_mlp_cost();
 
   auto is_ready = [time = current_time](const auto& entry) {
     return entry.event_cycle <= time;

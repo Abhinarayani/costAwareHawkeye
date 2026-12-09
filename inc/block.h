@@ -31,6 +31,8 @@ struct cache_block {
   champsim::address data{};
 
   uint32_t pf_metadata = 0;
+
+  uint32_t mlp_cost = 0; // MLP-based cost (cycles) of the miss that brought this block in
 };
 } // namespace champsim
 

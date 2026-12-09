@@ -105,6 +105,9 @@ public:
 
     champsim::chrono::clock::time_point time_enqueued;
 
+    // MLP-based cost (Qureshi et al., ISCA'06, Algorithm 1), accumulated while this demand miss waits in the MSHR
+    double mlp_cost = 0.0;
+
     std::vector<uint64_t> instr_depend_on_me{};
     std::vector<std::deque<response_type>*> to_return{};
 
@@ -117,6 +120,8 @@ private:
   bool handle_fill(const fill_type& fill);
   bool handle_miss(const tag_lookup_type& handle_pkt);
   bool handle_write(const tag_lookup_type& handle_pkt);
+  void update_mlp_cost();
+  static bool is_mlp_demand(access_type type);
   void finish_packet(const response_type& packet);
   void finish_translation(const response_type& packet);
 
@@ -174,6 +179,10 @@ public:
 
   std::deque<fill_type> MSHR;
   std::deque<fill_type> inflight_fills;
+
+  // MLP-based cost of the fill currently being handled, visible to the replacement module during replacement_cache_fill()
+  uint32_t last_fill_mlp_cost = 0;
+  bool last_fill_is_demand = false;
 
   long operate() final;
   void initialize() final;
