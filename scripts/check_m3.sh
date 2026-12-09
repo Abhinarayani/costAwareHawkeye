@@ -57,15 +57,18 @@ case "$STEP" in
     H=$(log hawkeye)
     [ -f "$H" ] || { echo "FAIL  no $H: run scripts/check_m3.sh EQ first"; exit 1; }
     run hc1 1 measured & run hc2 2 measured & run hc3 3 measured & run hc2rand 2 random & run hc2inv 2 inverted & wait
-    printf "%-8s %8s %10s %12s %10s %10s %12s %12s\n" policy IPC "vs hawk %" "LLC dmiss %" "changed %" detrains "victim cost" "plain cost"
-    printf "%-8s %8s %10s %12s %10s %10s %12s %12s\n" hawkeye "$(ipc "$H")" "" "" "" "$(field "$H" "Hawkeye check: detrains" 4)" "" ""
+    # total miss cost = demand fills x average MLP cost (cycles): what the cost rule tries to reduce
+    tcost() { awk '/^LLC MLP-COST demand fills/ {printf "%.0f", $5 * $7}' "$1"; }
+    printf "%-8s %8s %10s %12s %12s %10s %10s %12s %12s\n" policy IPC "vs hawk %" "LLC dmiss %" "miss cost %" "changed %" detrains "victim cost" "plain cost"
+    printf "%-8s %8s %10s %12s %12s %10s %10s %12s %12s\n" hawkeye "$(ipc "$H")" "" "" "" "" "$(field "$H" "Hawkeye check: detrains" 4)" "" ""
     for p in hc1 hc2 hc3 hc2rand hc2inv; do
       L=$(log "$p")
       dec=$(field "$L" "Hawkeye-cost: decisions" 3); chg=$(field "$L" "Hawkeye-cost: decisions" 5)
-      printf "%-8s %8s %10s %12s %10s %10s %12s %12s\n" "$p" "$(ipc "$L")" \
+      printf "%-8s %8s %10s %12s %12s %10s %10s %12s %12s\n" "$p" "$(ipc "$L")" \
         "$(awk -v a="$(ipc "$L")" -v b="$(ipc "$H")" 'BEGIN{printf "%+.2f", 100*(a/b-1)}')" \
         "$(awk -v a="$(misses "$L")" -v b="$(misses "$H")" 'BEGIN{printf "%+.2f", 100*(a/b-1)}')" \
-        "$(awk -v c="${chg:-0}" -v d="${dec:-0}" 'BEGIN{printf "%.1f", d > 0 ? 100*c/d : 0}')" \
+        "$(awk -v a="$(tcost "$L")" -v b="$(tcost "$H")" 'BEGIN{printf "%+.2f", 100*(a/b-1)}')" \
+        "$(awk -v c="${chg:-0}" -v d="${dec:-0}" 'BEGIN{printf "%.1f", (d > 0) ? 100*c/d : 0}')" \
         "$(field "$L" "Hawkeye check: detrains" 4)" \
         "$(field "$L" "Hawkeye-cost: average victim cost" 5)" "$(field "$L" "Hawkeye-cost: average victim cost" 9)"
     done
