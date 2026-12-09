@@ -1,0 +1,123 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 50000000
+Simulation Instructions: 200000000
+Number of CPUs: 1
+Page size: 4096
+
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 3205 MT/s
+Heartbeat CPU 0 instructions: 10000003 cycles: 3237033 heartbeat IPC: 3.089 cumulative IPC: 3.089 (Simulation time: 00 hr 00 min 45 sec)
+Heartbeat CPU 0 instructions: 20000005 cycles: 6148014 heartbeat IPC: 3.435 cumulative IPC: 3.253 (Simulation time: 00 hr 01 min 28 sec)
+Heartbeat CPU 0 instructions: 30000008 cycles: 9127507 heartbeat IPC: 3.356 cumulative IPC: 3.287 (Simulation time: 00 hr 02 min 12 sec)
+Heartbeat CPU 0 instructions: 40000010 cycles: 11971032 heartbeat IPC: 3.517 cumulative IPC: 3.341 (Simulation time: 00 hr 02 min 54 sec)
+Warmup finished CPU 0 instructions: 50000000 cycles: 14795893 cumulative IPC: 3.379 (Simulation time: 00 hr 03 min 34 sec)
+Warmup complete CPU 0 instructions: 50000000 cycles: 14795893 cumulative IPC: 3.379 (Simulation time: 00 hr 03 min 34 sec)
+Heartbeat CPU 0 instructions: 50000012 cycles: 14795896 heartbeat IPC: 3.54 cumulative IPC: 4 (Simulation time: 00 hr 03 min 34 sec)
+Heartbeat CPU 0 instructions: 60000015 cycles: 33097037 heartbeat IPC: 0.5464 cumulative IPC: 0.5464 (Simulation time: 00 hr 06 min 34 sec)
+Heartbeat CPU 0 instructions: 70000016 cycles: 51884160 heartbeat IPC: 0.5323 cumulative IPC: 0.5393 (Simulation time: 00 hr 09 min 44 sec)
+Heartbeat CPU 0 instructions: 80000017 cycles: 70255292 heartbeat IPC: 0.5443 cumulative IPC: 0.5409 (Simulation time: 00 hr 12 min 51 sec)
+Heartbeat CPU 0 instructions: 90000017 cycles: 88593620 heartbeat IPC: 0.5453 cumulative IPC: 0.542 (Simulation time: 00 hr 15 min 56 sec)
+Heartbeat CPU 0 instructions: 100000019 cycles: 107564661 heartbeat IPC: 0.5271 cumulative IPC: 0.539 (Simulation time: 00 hr 19 min 06 sec)
+Heartbeat CPU 0 instructions: 110000021 cycles: 125992314 heartbeat IPC: 0.5427 cumulative IPC: 0.5396 (Simulation time: 00 hr 22 min 05 sec)
+Heartbeat CPU 0 instructions: 120000024 cycles: 144065816 heartbeat IPC: 0.5533 cumulative IPC: 0.5415 (Simulation time: 00 hr 25 min 05 sec)
+Heartbeat CPU 0 instructions: 130000025 cycles: 162713220 heartbeat IPC: 0.5363 cumulative IPC: 0.5408 (Simulation time: 00 hr 28 min 02 sec)
+Heartbeat CPU 0 instructions: 140000026 cycles: 182009194 heartbeat IPC: 0.5182 cumulative IPC: 0.5382 (Simulation time: 00 hr 31 min 14 sec)
+Heartbeat CPU 0 instructions: 150000029 cycles: 201262417 heartbeat IPC: 0.5194 cumulative IPC: 0.5363 (Simulation time: 00 hr 34 min 18 sec)
+Heartbeat CPU 0 instructions: 160000031 cycles: 220361544 heartbeat IPC: 0.5236 cumulative IPC: 0.5351 (Simulation time: 00 hr 37 min 21 sec)
+Heartbeat CPU 0 instructions: 170000031 cycles: 239686255 heartbeat IPC: 0.5175 cumulative IPC: 0.5336 (Simulation time: 00 hr 40 min 23 sec)
+Heartbeat CPU 0 instructions: 180000033 cycles: 258698071 heartbeat IPC: 0.526 cumulative IPC: 0.533 (Simulation time: 00 hr 43 min 23 sec)
+Heartbeat CPU 0 instructions: 190000033 cycles: 277836029 heartbeat IPC: 0.5225 cumulative IPC: 0.5322 (Simulation time: 00 hr 46 min 23 sec)
+Heartbeat CPU 0 instructions: 200000035 cycles: 297121110 heartbeat IPC: 0.5185 cumulative IPC: 0.5313 (Simulation time: 00 hr 49 min 30 sec)
+Heartbeat CPU 0 instructions: 210000035 cycles: 316351015 heartbeat IPC: 0.52 cumulative IPC: 0.5306 (Simulation time: 00 hr 52 min 40 sec)
+Heartbeat CPU 0 instructions: 220000037 cycles: 333949901 heartbeat IPC: 0.5682 cumulative IPC: 0.5327 (Simulation time: 00 hr 55 min 35 sec)
+Heartbeat CPU 0 instructions: 230000038 cycles: 352551266 heartbeat IPC: 0.5376 cumulative IPC: 0.5329 (Simulation time: 00 hr 58 min 27 sec)
+Heartbeat CPU 0 instructions: 240000040 cycles: 370909938 heartbeat IPC: 0.5447 cumulative IPC: 0.5335 (Simulation time: 01 hr 01 min 15 sec)
+LLC MLP-COST demand fills: 2339104 average: 121.9 cycles
+LLC MLP-COST histogram (20-cycle bins, last >= 780): 58099 5395 99806 262459 305739 1031336 144509 24632 63580 31292 214368 9026 10927 7505 6530 20401 5667 6223 9858 6994 5448 1611 671 371 357 402 347 374 403 347 400 810 391 386 408 346 559 63 127 937
+Simulation finished CPU 0 instructions: 200000000 cycles: 374451176 cumulative IPC: 0.5341 (Simulation time: 01 hr 03 min 57 sec)
+Simulation complete CPU 0 instructions: 200000000 cycles: 374451176 cumulative IPC: 0.5341 (Simulation time: 01 hr 03 min 57 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs /home/vidhya/Documents/ECE752_Project/M2_costAware/costAwareHawkeye/traces/482.sphinx3-234B.champsimtrace.xz
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 0.5341 instructions: 200000000 cycles: 374451176
+CPU 0 Branch Prediction Accuracy: 98.53% MPKI: 1.361 Average ROB Occupancy at Mispredict: 85.07
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 2.5e-05
+BRANCH_INDIRECT: 0
+BRANCH_CONDITIONAL: 1.361
+BRANCH_DIRECT_CALL: 5e-06
+BRANCH_INDIRECT_CALL: 1.5e-05
+BRANCH_RETURN: 0.000565
+
+cpu0->LLC TOTAL        ACCESS:    2749538 HIT:     410143 MISS:    2339395 MISS_MERGE:          0
+cpu0->LLC LOAD         ACCESS:    2449548 HIT:     219645 MISS:    2229903 MISS_MERGE:          0
+cpu0->LLC RFO          ACCESS:     118241 HIT:      24948 MISS:      93293 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:     164533 HIT:     164242 MISS:        291 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:      17216 HIT:       1308 MISS:      15908 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 247.1 cycles
+cpu0->cpu0_DTLB TOTAL        ACCESS:   55265115 HIT:   54474809 MISS:     790306 MISS_MERGE:     524612
+cpu0->cpu0_DTLB LOAD         ACCESS:   55265115 HIT:   54474809 MISS:     790306 MISS_MERGE:     524612
+cpu0->cpu0_DTLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_DTLB AVERAGE MISS LATENCY: 24.94 cycles
+cpu0->cpu0_ITLB TOTAL        ACCESS:   39214330 HIT:   39214330 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB LOAD         ACCESS:   39214330 HIT:   39214330 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_ITLB AVERAGE MISS LATENCY: - cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:   55419491 HIT:   38527380 MISS:   16892111 MISS_MERGE:   13848051
+cpu0->cpu0_L1D LOAD         ACCESS:   51357324 HIT:   35241035 MISS:   16116289 MISS_MERGE:   13243672
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D WRITE        ACCESS:    3907791 HIT:    3160422 MISS:     747369 MISS_MERGE:     604324
+cpu0->cpu0_L1D TRANSLATION  ACCESS:     154376 HIT:     125923 MISS:      28453 MISS_MERGE:         55
+cpu0->cpu0_L1D PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 210.2 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:   39214330 HIT:   39212017 MISS:       2313 MISS_MERGE:       1277
+cpu0->cpu0_L1I LOAD         ACCESS:   39214330 HIT:   39212017 MISS:       2313 MISS_MERGE:       1277
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: 269.6 cycles
+cpu0->cpu0_L2C TOTAL        ACCESS:    3244726 HIT:     658910 MISS:    2585816 MISS_MERGE:          1
+cpu0->cpu0_L2C LOAD         ACCESS:    2873653 HIT:     424105 MISS:    2449548 MISS_MERGE:          0
+cpu0->cpu0_L2C RFO          ACCESS:     143045 HIT:      24803 MISS:     118242 MISS_MERGE:          1
+cpu0->cpu0_L2C PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L2C WRITE        ACCESS:     199630 HIT:     198820 MISS:        810 MISS_MERGE:          0
+cpu0->cpu0_L2C TRANSLATION  ACCESS:      28398 HIT:      11182 MISS:      17216 MISS_MERGE:          0
+cpu0->cpu0_L2C PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L2C AVERAGE MISS LATENCY: 239.5 cycles
+cpu0->cpu0_STLB TOTAL        ACCESS:     265694 HIT:     188506 MISS:      77188 MISS_MERGE:          0
+cpu0->cpu0_STLB LOAD         ACCESS:     265694 HIT:     188506 MISS:      77188 MISS_MERGE:          0
+cpu0->cpu0_STLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_STLB AVERAGE MISS LATENCY: 67.65 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:      34937
+  ROW_BUFFER_MISS:    2303258
+  AVG DBUS CONGESTED CYCLE: 2.776
+Channel 0 WQ ROW_BUFFER_HIT:        500
+  ROW_BUFFER_MISS:     139669
+  FULL:          0
+Channel 0 REFRESHES ISSUED:      31205

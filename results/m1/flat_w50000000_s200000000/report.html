@@ -1,0 +1,195 @@
+<title>Cost-Aware Hawkeye Sweep</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,500;6..72,600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column of a lab report; wide data tables scroll in their own frames */
+:root {
+  --bg: #f6f7f5; --surface: #ffffff; --fg: #1c2321; --muted: #5d6965; --rule: #d9dfdc;
+  --accent: #1f6f78; --accent-soft: #d5e9ea; --ctrl: #a2adaa;
+  --pos: 31,111,120; --neg: 190,92,48;
+  --display: "Newsreader", Georgia, serif;
+  --body: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121716; --surface: #1a201f; --fg: #e3e9e6; --muted: #98a5a1; --rule: #2e3735;
+  --accent: #5fb7bf; --accent-soft: #1d3a3c; --ctrl: #5d6965; --pos: 95,183,191; --neg: 230,140,95; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121716; --surface: #1a201f; --fg: #e3e9e6; --muted: #98a5a1; --rule: #2e3735;
+  --accent: #5fb7bf; --accent-soft: #1d3a3c; --ctrl: #5d6965; --pos: 95,183,191; --neg: 230,140,95; color-scheme: dark }
+
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); }
+main { max-width: 880px; margin: 0 auto; padding-block: 48px 72px; padding-inline: 20px; display: grid; gap: 44px; }
+h1, h2 { font-family: var(--display); font-weight: 600; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
+h1 { font-size: clamp(30px, 5vw, 42px); line-height: 1.1; }
+h2 { font-size: 24px; line-height: 1.2; }
+h3 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+section { display: grid; gap: 16px; min-width: 0; }
+code, .mono { font-family: var(--mono); font-size: 0.88em; }
+.eyebrow { font: 500 12px var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.lede { font-size: 17px; color: var(--muted); }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px 28px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding-block: 16px; }
+.meta div { display: grid; gap: 2px; min-width: 0; }
+.meta dt { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.meta dd { margin: 0; font-family: var(--mono); font-size: 13px; overflow-wrap: anywhere; }
+header { display: grid; gap: 14px; }
+
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.fig { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; display: grid; gap: 4px; }
+.fig b { font: 500 26px var(--mono); font-variant-numeric: tabular-nums; }
+.fig span { font-size: 13px; color: var(--muted); }
+.fig.key { border-color: var(--accent); }
+.fig.key b { color: var(--accent); }
+
+.chart { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; overflow-x: auto; }
+.chart svg { width: 100%; min-width: 460px; height: auto; display: block; }
+.chart .lab { font: 500 13px var(--mono); fill: var(--fg); }
+.chart .sub { font: 11px var(--body); fill: var(--muted); }
+.chart .val { font: 500 12px var(--mono); fill: var(--fg); }
+.chart .tick { font: 11px var(--mono); fill: var(--muted); }
+.chart .grid { stroke: var(--rule); stroke-width: 1; }
+.chart .axis { stroke: var(--muted); stroke-width: 1.2; }
+.chart .bar.meas { fill: var(--accent); }
+.chart .bar.ctrl { fill: var(--ctrl); }
+.legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 6px; }
+
+ul.points { margin: 0; padding-left: 20px; display: grid; gap: 8px; max-width: 72ch; }
+.rule { background: var(--accent-soft); border-radius: 6px; padding: 14px 18px; display: grid; gap: 8px; }
+.rule .formula { font: 500 15px var(--mono); }
+
+.verdicts { display: grid; gap: 10px; }
+.verdict { display: grid; grid-template-columns: 150px 1fr; gap: 4px 18px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.verdict:last-child { border-bottom: 0; }
+.verdict .name { font: 500 14px var(--mono); }
+.chip { display: inline-block; font: 600 11px var(--body); letter-spacing: 0.05em; text-transform: uppercase; padding: 2px 8px; border-radius: 99px; margin-bottom: 4px; }
+.chip.yes { background: rgba(var(--pos), 0.16); color: rgb(var(--pos)); }
+.chip.some { background: rgba(var(--pos), 0.08); color: var(--muted); }
+.chip.no { background: rgba(var(--neg), 0.15); color: rgb(var(--neg)); }
+.verdict p { font-size: 14px; }
+@media (max-width: 560px) { .verdict { grid-template-columns: 1fr; } }
+
+.tablewrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { padding: 7px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--rule); }
+thead th { font-size: 12px; color: var(--muted); font-weight: 600; background: var(--bg); position: sticky; top: 0; }
+tbody th { font: 500 13px var(--mono); }
+tbody tr:last-child > * { border-bottom: 0; }
+tfoot td, tfoot th { border-top: 2px solid var(--rule); border-bottom: 0; font-weight: 600; }
+.num { text-align: right; font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.muted { color: var(--muted); }
+td.c-pos { background: rgba(var(--pos), calc(var(--a) * 0.45)); }
+td.c-neg { background: rgba(var(--neg), calc(var(--a) * 0.45)); }
+td.c-zero { color: var(--muted); }
+th.sep, td.sep { border-left: 1px solid var(--rule); }
+.meter { display: inline-block; width: 44px; height: 6px; margin-right: 8px; border-radius: 3px; vertical-align: 1px;
+  background: linear-gradient(90deg, var(--accent) var(--w), var(--rule) var(--w)); }
+.note { font-size: 13px; color: var(--muted); }
+pre { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 16px; overflow-x: auto; margin: 0; font: 12.5px/1.6 var(--mono); }
+ol.next { margin: 0; padding-left: 22px; display: grid; gap: 6px; }
+</style>
+
+<main>
+<header>
+  <div class="eyebrow">ECE752 · M3-B · Flat-memory sweep · 9 Dec 2026</div>
+  <h1>Cost-Aware Hawkeye Sweep</h1>
+  <p class="lede">Adding a measured miss-cost term to Hawkeye's victim choice gives a small, correctly ordered gain: up to +0.30% geomean IPC over plain Hawkeye. Two traces carry most of it.</p>
+  <dl class="meta">
+    <div><dt>Runs</dt><dd>12 DPC-3 traces × 8 policies = 96</dd></div>
+    <div><dt>Length</dt><dd>50M warmup + 200M measured</dd></div>
+    <div><dt>Code</dt><dd>hawkeye_cost @ 7d87f639</dd></div>
+    <div><dt>Machine</dt><dd>2 MB 16-way LLC, ROB 128, flat 200-cycle DRAM</dd></div>
+  </dl>
+</header>
+
+<section>
+  <div class="figures">
+    <div class="fig"><b>+7.6%</b><span>Hawkeye vs LRU, geomean IPC</span></div>
+    <div class="fig key"><b>+0.30%</b><span>Best cost-aware (hc3) vs Hawkeye</span></div>
+    <div class="fig"><b>+0.00%</b><span>hc0 vs Hawkeye: identical on all 12 traces</span></div>
+    <div class="fig"><b>30–60%</b><span>Victims changed by hc2 on most traces</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Gain grows with λ, and the controls fall behind</h2>
+  <div class="chart"><svg viewBox="0 0 560 240" role="img" aria-label="Geomean IPC change versus Hawkeye by policy"><line x1="220.0" x2="220.0" y1="14" y2="222" class="grid"/><text x="220.0" y="236" class="tick" text-anchor="middle">+0.0%</text><line x1="313.3" x2="313.3" y1="14" y2="222" class="grid"/><text x="313.3" y="236" class="tick" text-anchor="middle">+0.1%</text><line x1="406.7" x2="406.7" y1="14" y2="222" class="grid"/><text x="406.7" y="236" class="tick" text-anchor="middle">+0.2%</text><line x1="500.0" x2="500.0" y1="14" y2="222" class="grid"/><text x="500.0" y="236" class="tick" text-anchor="middle">+0.3%</text><line x1="173.3" x2="173.3" y1="14" y2="222" class="grid faint"/><line x1="220" x2="220" y1="14" y2="222" class="axis"/><text x="142" y="33" class="lab" text-anchor="end">hc0</text><text x="142" y="45" class="sub" text-anchor="end">λ=0</text><rect x="220.0" y="22" width="1.5" height="20" class="bar meas"/><text x="226.0" y="37" class="val">+0.00%</text><text x="142" y="67" class="lab" text-anchor="end">hc1</text><text x="142" y="79" class="sub" text-anchor="end">λ=1</text><rect x="220.0" y="56" width="177.3" height="20" class="bar meas"/><text x="403.3" y="71" class="val">+0.19%</text><text x="142" y="101" class="lab" text-anchor="end">hc2</text><text x="142" y="113" class="sub" text-anchor="end">λ=2</text><rect x="220.0" y="90" width="214.7" height="20" class="bar meas"/><text x="440.7" y="105" class="val">+0.23%</text><text x="142" y="135" class="lab" text-anchor="end">hc3</text><text x="142" y="147" class="sub" text-anchor="end">λ=3</text><rect x="220.0" y="124" width="280.0" height="20" class="bar meas"/><text x="506.0" y="139" class="val">+0.30%</text><text x="142" y="169" class="lab" text-anchor="end">hc2rand</text><text x="142" y="181" class="sub" text-anchor="end">λ=2 random</text><rect x="220.0" y="158" width="102.7" height="20" class="bar ctrl"/><text x="328.7" y="173" class="val">+0.11%</text><text x="142" y="203" class="lab" text-anchor="end">hc2inv</text><text x="142" y="215" class="sub" text-anchor="end">λ=2 inverted</text><rect x="173.3" y="192" width="46.7" height="20" class="bar ctrl"/><text x="226.0" y="207" class="val">-0.05%</text></svg></div>
+  <div class="legend"><span><i style="background:var(--accent)"></i>Measured cost</span><span><i style="background:var(--ctrl)"></i>Control (random or inverted cost)</span><span>Geomean IPC change vs Hawkeye, 12 traces</span></div>
+  <ul class="points">
+    <li><strong>λ = 0 reproduces Hawkeye.</strong> hc0 changed 0% of victims and matches Hawkeye's IPC on every trace.</li>
+    <li><strong>The ordering is the one a real cost signal should give.</strong> At λ = 2, measured cost (+0.23%) beats random cost (+0.11%), which beats inverted cost (−0.05%).</li>
+    <li><strong>The effect is small.</strong> hc2 picks a different victim in 30–60% of evictions on most traces, yet IPC moves by less than 1%. The alternative victims usually cost about the same.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>The victim rule</h2>
+  <div class="rule">
+    <p>Cache-averse lines (RRPV at max) are evicted first, exactly as in Hawkeye. Only when every line in a non-sampled set is cache-friendly does cost enter:</p>
+    <div class="formula">evict argmax ( 4 · RRPV − λ · cost )</div>
+    <p class="note">cost = measured miss cost quantized to 3 bits, level = min(7, ⌊8 · cycles / L<sub>iso</sub>⌋), L<sub>iso</sub> = 220 cycles. Sampled sets always use plain Hawkeye, so OPTgen training is unchanged. λ ≤ 3 keeps any line evictable.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Where cost made the difference</h2>
+  <div class="verdicts">
+    <div class="verdict"><div class="name">483.xalancbmk</div><div><span class="chip yes">Clearest</span><p>+0.72 / +0.96 / +1.44% at λ = 1/2/3. hc2 beats random by about 0.8 points, and inverted cost hurts (−0.60%).</p></div></div>
+    <div class="verdict"><div class="name">482.sphinx3</div><div><span class="chip yes">Largest</span><p>+1.62% at λ = 3, but random cost also gives +0.86%. Only about 0.4 of hc2's 1.26 points can be credited to the measured cost.</p></div></div>
+    <div class="verdict"><div class="name">429.mcf</div><div><span class="chip yes">Small, consistent</span><p>+0.19 / +0.28 / +0.47% with both controls at or below zero.</p></div></div>
+    <div class="verdict"><div class="name">433.milc</div><div><span class="chip some">Marginal</span><p>Beats both controls, but flat in λ (+0.38 to +0.45%).</p></div></div>
+    <div class="verdict"><div class="name">470.lbm</div><div><span class="chip no">Hurts</span><p>Gets worse as λ rises (hc3 −0.45%) while both controls are slightly positive.</p></div></div>
+    <div class="verdict"><div class="name">473.astar</div><div><span class="chip no">Controls win</span><p>Random and inverted (+0.40%) beat measured cost (+0.32% at best).</p></div></div>
+    <div class="verdict"><div class="name">Others</div><div><span class="chip some">Neutral</span><p>soplex and omnetpp help only at λ = 1. bzip2, leslie3d, GemsFDTD and libquantum stay within ±0.1%; on libquantum the rule changes only about 10% of victims.</p></div></div>
+  </div>
+  <p class="note"><strong>Caveat.</strong> Where cost helped, LLC misses also fell (sphinx3 hc3 −2.0% MPKI, xalancbmk −0.8%), so part of the gain is fewer misses rather than cheaper ones. Separating the two needs stall cycles or average miss cost per trace. bzip2 and astar IPC is printed to four significant digits, so their differences resolve only to about 0.1%.</p>
+</section>
+
+<section>
+  <h2>IPC by trace</h2>
+  <h3>LRU and Hawkeye IPC, then change vs Hawkeye (%)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Trace</th><th class="num">LRU</th><th class="num">Hawkeye</th><th class="num">HK vs LRU</th><th class="num">hc0</th><th class="num">hc1</th><th class="num">hc2</th><th class="num">hc3</th><th class="num">hc2rand</th><th class="num">hc2inv</th></tr></thead>
+    <tbody><tr><th>401.bzip2</th><td class="num">1.0020</td><td class="num">1.0150</td><td class="num muted">+1.3</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.06">-0.10</td><td class="num c-neg" style="--a:0.06">-0.10</td><td class="num c-neg" style="--a:0.06">-0.10</td><td class="num c-neg" style="--a:0.19">-0.30</td></tr><tr><th>429.mcf</th><td class="num">0.0933</td><td class="num">0.1075</td><td class="num muted">+15.2</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.12">+0.19</td><td class="num c-pos" style="--a:0.18">+0.28</td><td class="num c-pos" style="--a:0.29">+0.47</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.06">-0.09</td></tr><tr><th>433.milc</th><td class="num">0.4392</td><td class="num">0.4461</td><td class="num muted">+1.6</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.24">+0.38</td><td class="num c-pos" style="--a:0.27">+0.43</td><td class="num c-pos" style="--a:0.28">+0.45</td><td class="num c-pos" style="--a:0.11">+0.18</td><td class="num c-pos" style="--a:0.16">+0.25</td></tr><tr><th>437.leslie3d</th><td class="num">0.6455</td><td class="num">0.6494</td><td class="num muted">+0.6</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.07">+0.12</td><td class="num c-neg" style="--a:0.05">-0.08</td><td class="num c-neg" style="--a:0.02">-0.03</td><td class="num c-pos" style="--a:0.07">+0.12</td><td class="num c-pos" style="--a:0.06">+0.09</td></tr><tr><th>450.soplex</th><td class="num">0.2649</td><td class="num">0.3062</td><td class="num muted">+15.6</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.16">+0.26</td><td class="num c-pos" style="--a:0.08">+0.13</td><td class="num c-neg" style="--a:0.04">-0.07</td><td class="num c-neg" style="--a:0.08">-0.13</td><td class="num c-neg" style="--a:0.12">-0.20</td></tr><tr><th>459.GemsFDTD</th><td class="num">0.5408</td><td class="num">0.5403</td><td class="num muted">-0.1</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.02">+0.04</td><td class="num c-pos" style="--a:0.01">+0.02</td><td class="num c-pos" style="--a:0.01">+0.02</td><td class="num c-pos" style="--a:0.01">+0.02</td><td class="num c-pos" style="--a:0.04">+0.06</td></tr><tr><th>462.libquantum</th><td class="num">0.3741</td><td class="num">0.4055</td><td class="num muted">+8.4</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.01">-0.02</td><td class="num c-neg" style="--a:0.03">-0.05</td><td class="num c-neg" style="--a:0.11">-0.17</td><td class="num c-neg" style="--a:0.03">-0.05</td></tr><tr><th>470.lbm</th><td class="num">0.4771</td><td class="num">0.5364</td><td class="num muted">+12.4</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.09">-0.15</td><td class="num c-neg" style="--a:0.23">-0.37</td><td class="num c-neg" style="--a:0.28">-0.45</td><td class="num c-pos" style="--a:0.06">+0.09</td><td class="num c-pos" style="--a:0.04">+0.06</td></tr><tr><th>471.omnetpp</th><td class="num">0.3155</td><td class="num">0.3278</td><td class="num muted">+3.9</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.06">+0.09</td><td class="num c-pos" style="--a:0.04">+0.06</td><td class="num c-neg" style="--a:0.02">-0.03</td><td class="num c-neg" style="--a:0.09">-0.15</td><td class="num c-neg" style="--a:0.17">-0.27</td></tr><tr><th>473.astar</th><td class="num">1.2200</td><td class="num">1.2540</td><td class="num muted">+2.8</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.10">+0.16</td><td class="num c-pos" style="--a:0.20">+0.32</td><td class="num c-pos" style="--a:0.25">+0.40</td><td class="num c-pos" style="--a:0.25">+0.40</td></tr><tr><th>482.sphinx3</th><td class="num">0.5341</td><td class="num">0.6430</td><td class="num muted">+20.4</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.41">+0.65</td><td class="num c-pos" style="--a:0.79">+1.26</td><td class="num c-pos" style="--a:1.00">+1.62</td><td class="num c-pos" style="--a:0.54">+0.86</td><td class="num c-pos" style="--a:0.06">+0.09</td></tr><tr><th>483.xalancbmk</th><td class="num">0.2224</td><td class="num">0.2493</td><td class="num muted">+12.1</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.45">+0.72</td><td class="num c-pos" style="--a:0.60">+0.96</td><td class="num c-pos" style="--a:0.90">+1.44</td><td class="num c-pos" style="--a:0.12">+0.20</td><td class="num c-neg" style="--a:0.37">-0.60</td></tr></tbody>
+    <tfoot><tr><th>Geomean</th><td></td><td></td><td class="num">+7.6</td><td class="num">+0.00</td><td class="num">+0.19</td><td class="num">+0.23</td><td class="num">+0.30</td><td class="num">+0.11</td><td class="num">-0.05</td></tr></tfoot>
+  </table></div>
+  <p class="note">Shaded teal where the policy beats Hawkeye, orange where it loses; shade depth scales with size.</p>
+</section>
+
+<section>
+  <h2>LLC misses</h2>
+  <h3>Load MPKI, then change vs Hawkeye (%) — negative is fewer misses</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Trace</th><th class="num">LRU</th><th class="num">Hawkeye</th><th class="num">hc0</th><th class="num">hc1</th><th class="num">hc2</th><th class="num">hc3</th><th class="num">hc2rand</th><th class="num">hc2inv</th></tr></thead>
+    <tbody><tr><th>401.bzip2</th><td class="num">0.62</td><td class="num">0.55</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.04">+0.08</td><td class="num c-pos" style="--a:0.17">-0.34</td><td class="num c-pos" style="--a:0.44">-0.88</td><td class="num c-neg" style="--a:0.29">+0.58</td><td class="num c-neg" style="--a:1.00">+3.19</td></tr><tr><th>429.mcf</th><td class="num">66.88</td><td class="num">55.49</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.05">-0.10</td><td class="num c-pos" style="--a:0.12">-0.25</td><td class="num c-pos" style="--a:0.18">-0.37</td><td class="num c-pos" style="--a:0.01">-0.02</td><td class="num c-neg" style="--a:0.02">+0.04</td></tr><tr><th>433.milc</th><td class="num">16.93</td><td class="num">16.84</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.07">-0.15</td><td class="num c-pos" style="--a:0.15">-0.31</td><td class="num c-pos" style="--a:0.18">-0.36</td><td class="num c-pos" style="--a:0.05">-0.10</td><td class="num c-pos" style="--a:0.09">-0.18</td></tr><tr><th>437.leslie3d</th><td class="num">5.45</td><td class="num">5.43</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.09">-0.18</td><td class="num c-neg" style="--a:0.01">+0.02</td><td class="num c-neg" style="--a:0.02">+0.04</td><td class="num c-pos" style="--a:0.14">-0.29</td><td class="num c-pos" style="--a:0.09">-0.18</td></tr><tr><th>450.soplex</th><td class="num">24.90</td><td class="num">19.95</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.02">+0.04</td><td class="num c-neg" style="--a:0.05">+0.10</td><td class="num c-neg" style="--a:0.26">+0.52</td><td class="num c-neg" style="--a:0.02">+0.04</td><td class="num c-pos" style="--a:0.04">-0.07</td></tr><tr><th>459.GemsFDTD</th><td class="num">8.57</td><td class="num">8.58</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-pos" style="--a:0.01">-0.02</td><td class="num c-pos" style="--a:0.03">-0.05</td><td class="num c-pos" style="--a:0.01">-0.02</td><td class="num c-pos" style="--a:0.01">-0.03</td></tr><tr><th>462.libquantum</th><td class="num">24.51</td><td class="num">23.14</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td></tr><tr><th>470.lbm</th><td class="num">7.11</td><td class="num">7.11</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">-0.00</td><td class="num c-zero" style="--a:0.00">+0.00</td></tr><tr><th>471.omnetpp</th><td class="num">14.89</td><td class="num">14.29</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.02">-0.04</td><td class="num c-neg" style="--a:0.04">+0.09</td><td class="num c-neg" style="--a:0.16">+0.32</td><td class="num c-neg" style="--a:0.12">+0.24</td><td class="num c-neg" style="--a:0.01">+0.03</td></tr><tr><th>473.astar</th><td class="num">0.69</td><td class="num">0.55</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-neg" style="--a:0.33">+0.66</td><td class="num c-pos" style="--a:0.10">-0.21</td><td class="num c-pos" style="--a:0.59">-1.19</td><td class="num c-pos" style="--a:1.00">-3.56</td><td class="num c-pos" style="--a:1.00">-4.98</td></tr><tr><th>482.sphinx3</th><td class="num">11.15</td><td class="num">8.23</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.35">-0.70</td><td class="num c-pos" style="--a:0.71">-1.43</td><td class="num c-pos" style="--a:1.00">-2.03</td><td class="num c-pos" style="--a:0.65">-1.29</td><td class="num c-pos" style="--a:0.43">-0.86</td></tr><tr><th>483.xalancbmk</th><td class="num">26.66</td><td class="num">22.84</td><td class="num c-zero" style="--a:0.00">+0.00</td><td class="num c-pos" style="--a:0.17">-0.33</td><td class="num c-pos" style="--a:0.22">-0.44</td><td class="num c-pos" style="--a:0.42">-0.84</td><td class="num c-pos" style="--a:0.27">-0.54</td><td class="num c-pos" style="--a:0.22">-0.44</td></tr></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>How often the rule fires</h2>
+  <h3>Share of evictions where the cost rule picked a different victim than Hawkeye (%)</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Trace</th><th class="num">hc1</th><th class="num">hc2</th><th class="num">hc3</th><th class="num">hc2rand</th><th class="num">hc2inv</th></tr></thead>
+    <tbody><tr><th>401.bzip2</th><td class="num"><span class="meter" style="--w:35.1%"></span>35.1</td><td class="num"><span class="meter" style="--w:45.4%"></span>45.4</td><td class="num"><span class="meter" style="--w:53.0%"></span>53.0</td><td class="num"><span class="meter" style="--w:49.4%"></span>49.4</td><td class="num"><span class="meter" style="--w:46.4%"></span>46.4</td></tr><tr><th>429.mcf</th><td class="num"><span class="meter" style="--w:36.5%"></span>36.5</td><td class="num"><span class="meter" style="--w:49.8%"></span>49.8</td><td class="num"><span class="meter" style="--w:57.9%"></span>57.9</td><td class="num"><span class="meter" style="--w:56.6%"></span>56.6</td><td class="num"><span class="meter" style="--w:49.9%"></span>49.9</td></tr><tr><th>433.milc</th><td class="num"><span class="meter" style="--w:36.2%"></span>36.2</td><td class="num"><span class="meter" style="--w:46.7%"></span>46.7</td><td class="num"><span class="meter" style="--w:55.3%"></span>55.3</td><td class="num"><span class="meter" style="--w:54.6%"></span>54.6</td><td class="num"><span class="meter" style="--w:36.1%"></span>36.1</td></tr><tr><th>437.leslie3d</th><td class="num"><span class="meter" style="--w:36.5%"></span>36.5</td><td class="num"><span class="meter" style="--w:50.4%"></span>50.4</td><td class="num"><span class="meter" style="--w:59.7%"></span>59.7</td><td class="num"><span class="meter" style="--w:55.6%"></span>55.6</td><td class="num"><span class="meter" style="--w:37.6%"></span>37.6</td></tr><tr><th>450.soplex</th><td class="num"><span class="meter" style="--w:47.7%"></span>47.7</td><td class="num"><span class="meter" style="--w:58.6%"></span>58.6</td><td class="num"><span class="meter" style="--w:66.5%"></span>66.5</td><td class="num"><span class="meter" style="--w:59.8%"></span>59.8</td><td class="num"><span class="meter" style="--w:51.5%"></span>51.5</td></tr><tr><th>459.GemsFDTD</th><td class="num"><span class="meter" style="--w:36.4%"></span>36.4</td><td class="num"><span class="meter" style="--w:46.5%"></span>46.5</td><td class="num"><span class="meter" style="--w:53.8%"></span>53.8</td><td class="num"><span class="meter" style="--w:50.2%"></span>50.2</td><td class="num"><span class="meter" style="--w:37.6%"></span>37.6</td></tr><tr><th>462.libquantum</th><td class="num"><span class="meter" style="--w:6.1%"></span>6.1</td><td class="num"><span class="meter" style="--w:9.8%"></span>9.8</td><td class="num"><span class="meter" style="--w:11.1%"></span>11.1</td><td class="num"><span class="meter" style="--w:20.0%"></span>20.0</td><td class="num"><span class="meter" style="--w:9.7%"></span>9.7</td></tr><tr><th>470.lbm</th><td class="num"><span class="meter" style="--w:31.3%"></span>31.3</td><td class="num"><span class="meter" style="--w:48.3%"></span>48.3</td><td class="num"><span class="meter" style="--w:55.8%"></span>55.8</td><td class="num"><span class="meter" style="--w:55.6%"></span>55.6</td><td class="num"><span class="meter" style="--w:31.1%"></span>31.1</td></tr><tr><th>471.omnetpp</th><td class="num"><span class="meter" style="--w:41.8%"></span>41.8</td><td class="num"><span class="meter" style="--w:53.8%"></span>53.8</td><td class="num"><span class="meter" style="--w:61.7%"></span>61.7</td><td class="num"><span class="meter" style="--w:56.9%"></span>56.9</td><td class="num"><span class="meter" style="--w:47.4%"></span>47.4</td></tr><tr><th>473.astar</th><td class="num"><span class="meter" style="--w:20.4%"></span>20.4</td><td class="num"><span class="meter" style="--w:29.8%"></span>29.8</td><td class="num"><span class="meter" style="--w:33.6%"></span>33.6</td><td class="num"><span class="meter" style="--w:54.6%"></span>54.6</td><td class="num"><span class="meter" style="--w:49.1%"></span>49.1</td></tr><tr><th>482.sphinx3</th><td class="num"><span class="meter" style="--w:34.6%"></span>34.6</td><td class="num"><span class="meter" style="--w:49.4%"></span>49.4</td><td class="num"><span class="meter" style="--w:58.0%"></span>58.0</td><td class="num"><span class="meter" style="--w:56.7%"></span>56.7</td><td class="num"><span class="meter" style="--w:56.5%"></span>56.5</td></tr><tr><th>483.xalancbmk</th><td class="num"><span class="meter" style="--w:43.3%"></span>43.3</td><td class="num"><span class="meter" style="--w:56.4%"></span>56.4</td><td class="num"><span class="meter" style="--w:64.0%"></span>64.0</td><td class="num"><span class="meter" style="--w:60.1%"></span>60.1</td><td class="num"><span class="meter" style="--w:56.5%"></span>56.5</td></tr></tbody>
+  </table></div>
+</section>
+
+<section>
+  <h2>Reproduce</h2>
+  <pre>cd M2_costAware/costAwareHawkeye
+scripts/build_cah.sh
+nohup scripts/run_cah.sh flat 50000000 200000000 "" \
+  lru hawkeye hc0 hc1 hc2 hc3 hc2rand hc2inv > results/m1/flat_run.log 2>&1 &</pre>
+  <p class="note">About 9 hours with 16 parallel jobs; the slowest single run took 4 h 14 min. Raw logs, <code>summary.csv</code> and <code>RESULTS.md</code> are in <code>results/m1/flat_w50000000_s200000000/</code>.</p>
+</section>
+
+<section>
+  <h2>Next</h2>
+  <ol class="next">
+    <li>Repeat on <code>ddr</code> memory to check the conclusions under row-buffer timing.</li>
+    <li>Report stall cycles or average miss cost per trace, to separate cheaper misses from fewer misses.</li>
+    <li>Run hc2rand with several <code>CAH_SEED</code> values to measure how noisy a 0.1–0.4% difference is.</li>
+  </ol>
+</section>
+</main>
