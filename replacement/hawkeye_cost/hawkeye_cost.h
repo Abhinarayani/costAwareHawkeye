@@ -89,6 +89,16 @@ struct hawkeye_cost : public champsim::modules::replacement {
   uint32_t exp_rrpv;
   unsigned short exp_margin; // scaled
   std::array<uint64_t, 2> ins_cheap_exp{}; // fills inserted at cheap_rrpv / exp_rrpv because of the tier rule
+
+  // Non-cost baseline and training side-effect switches (see hawkeye_cost_params.h)
+  bool cheap_select_random;
+  bool tier_sampled;
+  bool detrain_weighted;
+  uint64_t friendly_data_fills = 0; // friendly demand data fills (all phases), the share base of the random baseline
+  uint64_t friendly_data_cheap = 0; // ... of which the cost tiers mark cheap
+  uint64_t friendly_data_random = 0; // ... demoted by the random baseline
+  double random_threshold = 0.0;     // random baseline: a PC is demoted when its hash value is below this
+  bool cheap_for_insertion(uint64_t pc, uint8_t tier);
  // PC tier at demand data tag checks: cheap, medium, expensive, no cost yet
 
   // Statistics cover the measured region only: they are cleared the first time the cache is out of warmup

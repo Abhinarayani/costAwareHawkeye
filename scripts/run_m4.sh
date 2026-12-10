@@ -9,6 +9,14 @@
 #   cheap3 / exp6 / wmild    base + cheap friendly fill at RRPV 3 / expensive near-threshold averse fill at RRPV 6 /
 #                            OPT-hit training weights 1,1.5,2
 #   full                     s16 + cheap3 + exp6 + wmild;  fullrand / fullinv: same with random / inverted tiers
+#   lean                     s16 + cheap3 (the parts that worked);  leanr: same, cheap PCs replaced by hashed PCs at the
+#                            same share (CAH_CHEAP_SELECT=random, the non-cost baseline)
+#   leanc2 / leanc4          lean with cheap friendly fills at RRPV 2 / 4;  leanf3 / leanf4: cheap below 0.3 / 0.4 L_iso
+#   leannosamp               lean, tiered insertion not applied in Hawkeye's sampled sets (CAH_TIER_SAMPLED=0)
+#   wmildfix                 wmild with detraining weighted like training (CAH_DETRAIN_W=1), outside sampled-set tiers
+#   fullfix                  full with CAH_TIER_SAMPLED=0 and CAH_DETRAIN_W=1
+#   any lean* variant + "r"  (e.g. leanc2r): the same with CAH_CHEAP_SELECT=random
+#   mlplru / sbar            MLP-aware replacement module (mlp_aware) as LRU (identity check) / SBAR (Qureshi ISCA'06)
 # Output: results/m4/<memory>_w<warmup>_s<sim>/<trace>.<variant>.txt; finished runs are skipped.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,7 +28,10 @@ OUT="results/m4/${MEM}_w${WARMUP}_s${SIM}"
 mkdir -p "$OUT"
 LISO=220
 [ "$MEM" = mlpm ] && LISO=444
+BUCKET=30 # MLP-aware cost bucket = L_iso / 7.4 (MLP paper ratio 444 / 60)
+[ "$MEM" = mlpm ] && BUCKET=60
 FULL="CAH_SHCT_BITS=14 CAH_CHEAP_RRPV=3 CAH_EXP_RRPV=6 CAH_TRAIN_W=1,1.5,2"
+LEAN="CAH_SHCT_BITS=14 CAH_CHEAP_RRPV=3"
 env_for() {
   local b="CAH_LAMBDA_Q=0 CAH_IFETCH=friendly CAH_L_ISO=$LISO"
   case "$1" in
@@ -31,6 +42,17 @@ env_for() {
     exp6) echo "$b CAH_EXP_RRPV=6" ;;
     wmild) echo "$b CAH_TRAIN_W=1,1.5,2" ;;
     full) echo "$b $FULL" ;;
+    lean) echo "$b $LEAN" ;;
+    leanc2) echo "$b $LEAN CAH_CHEAP_RRPV=2" ;;
+    leanc4) echo "$b $LEAN CAH_CHEAP_RRPV=4" ;;
+    leanf3) echo "$b $LEAN CAH_CHEAP_FRAC=0.3" ;;
+    leanf4) echo "$b $LEAN CAH_CHEAP_FRAC=0.4" ;;
+    leannosamp) echo "$b $LEAN CAH_TIER_SAMPLED=0" ;;
+    lean*r) echo "$(env_for "${1%r}") CAH_CHEAP_SELECT=random" ;;
+    wmildfix) echo "$b CAH_TRAIN_W=1,1.5,2 CAH_DETRAIN_W=1" ;;
+    fullfix) echo "$b $FULL CAH_TIER_SAMPLED=0 CAH_DETRAIN_W=1" ;;
+    mlplru) echo "MLP_POLICY=lru MLP_BUCKET=$BUCKET" ;;
+    sbar) echo "MLP_POLICY=sbar MLP_BUCKET=$BUCKET" ;;
     fullrand) echo "$b $FULL CAH_COST_MODE=random" ;;
     fullinv) echo "$b $FULL CAH_COST_MODE=inverted" ;;
     *) echo "unknown variant $1" >&2; return 1 ;;
@@ -42,11 +64,20 @@ jobs_list() {
     for v in $VARIANTS; do
       log="$OUT/$t.$v.txt"
       grep -q "^CPU 0 cumulative IPC" "$log" 2>/dev/null && continue
-      case "$v" in lru | hawkeye) bin="bin/champsim_cah_${MEM}_$v" ;; *) bin="bin/champsim_cah_${MEM}_hawkeye_cost" ;; esac
+      case "$v" in
+        lru | hawkeye) bin="bin/champsim_cah_${MEM}_$v" ;;
+        mlplru | sbar) bin="bin/champsim_cah_${MEM}_mlp_aware" ;;
+        *) bin="bin/champsim_cah_${MEM}_hawkeye_cost" ;;
+      esac
       echo "$(env_for "$v") $bin $fl -w $WARMUP -i $SIM $tf > $log 2>&1"
     done
   done
 }
+# LIST_ONLY=1: print the commands (with the working directory) instead of running them, to merge several sets in one queue
+if [ "${LIST_ONLY:-0}" = 1 ]; then
+  jobs_list | sed "s|^|cd $ROOT \&\& |"
+  exit 0
+fi
 echo "$(jobs_list | wc -l) runs to do in $OUT"
 jobs_list | xargs -P "$(nproc)" -I{} bash -c '{}' || true
 echo M4DONE

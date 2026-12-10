@@ -17,6 +17,10 @@
 //   CAH_EXP_RRPV      insertion RRPV of an averse line of an expensive PC whose
 //                     predictor counter is within CAH_EXP_MARGIN of the threshold  default 7 (Hawkeye); plan: 6
 //   CAH_EXP_MARGIN    in Hawkeye counter steps                       default 4
+//   CAH_CHEAP_SELECT  cost | random: which friendly data fills CAH_CHEAP_RRPV applies to. random = the non-cost
+//                     baseline: PCs chosen by a hash, at the same running share as the cost tiers mark cheap  default cost
+//   CAH_TIER_SAMPLED  1 | 0: apply the tiered insertion in Hawkeye's sampled sets too        default 1
+//   CAH_DETRAIN_W     0 | 1: detrain by the tier weight (like the OPT-hit step) instead of 1  default 0
 
 #include <cstdint>
 

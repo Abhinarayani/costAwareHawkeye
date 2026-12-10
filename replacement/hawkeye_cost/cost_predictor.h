@@ -36,10 +36,10 @@ public:
     auto& c = counter(pc);
     c = static_cast<unsigned short>(std::min<unsigned>(c + step, MAX));
   }
-  void decrement(uint64_t pc)
+  void decrement(uint64_t pc, unsigned short step = SCALE)
   {
     auto& c = counter(pc);
-    c = static_cast<unsigned short>((c > SCALE) ? c - SCALE : 0);
+    c = static_cast<unsigned short>((c > step) ? c - step : 0);
   }
   // Friendly unless the PC has an entry below the threshold (an unseen PC is friendly, as in Hawkeye)
   bool get_prediction(uint64_t pc) const

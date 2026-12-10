@@ -40,6 +40,15 @@ hawkeye_cost::ifetch_mode parse_ifetch(const std::string& s)
   throw std::invalid_argument("CAH_IFETCH must be normal or friendly, not '" + s + "'");
 }
 
+bool parse_select(const std::string& s)
+{
+  if (s == "cost")
+    return false;
+  if (s == "random")
+    return true;
+  throw std::invalid_argument("CAH_CHEAP_SELECT must be cost or random, not '" + s + "'");
+}
+
 const char* mode_name(hawkeye_cost::cost_mode m)
 {
   switch (m) {
@@ -76,7 +85,9 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
       shct_bits(static_cast<unsigned int>(std::stoul(env_or("CAH_SHCT_BITS", std::to_string(hawkeye_params::SHCT_BITS_1CORE))))),
       cheap_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_CHEAP_RRPV", "0")))),
       exp_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_EXP_RRPV", std::to_string(maxRRPV))))),
-      exp_margin(static_cast<unsigned short>(COST_PC_PREDICTOR::SCALE * std::stoul(env_or("CAH_EXP_MARGIN", "4"))))
+      exp_margin(static_cast<unsigned short>(COST_PC_PREDICTOR::SCALE * std::stoul(env_or("CAH_EXP_MARGIN", "4")))),
+      cheap_select_random(parse_select(env_or("CAH_CHEAP_SELECT", "cost"))), tier_sampled(env_or("CAH_TIER_SAMPLED", "1") != "0"),
+      detrain_weighted(env_or("CAH_DETRAIN_W", "0") != "0")
 {
   rng_seed = std::stoull(env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)));
   {
@@ -123,7 +134,8 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
             << (ifetch == ifetch_mode::friendly ? "friendly" : "normal") << " cheap_frac " << cheap_frac << " exp_frac " << exp_frac << std::endl;
   std::cout << "Hawkeye-cost design: shct_bits " << shct_bits << " train_step(x" << COST_PC_PREDICTOR::SCALE << ") " << train_step.at(0) << ","
             << train_step.at(1) << "," << train_step.at(2) << " cheap_rrpv " << cheap_rrpv << " exp_rrpv " << exp_rrpv << " exp_margin(x"
-            << COST_PC_PREDICTOR::SCALE << ") " << exp_margin << std::endl;
+            << COST_PC_PREDICTOR::SCALE << ") " << exp_margin << " cheap_select " << (cheap_select_random ? "random" : "cost") << " tier_sampled "
+            << tier_sampled << " detrain_weighted " << detrain_weighted << std::endl;
 }
 
 uint8_t hawkeye_cost::quantize(uint32_t cycles) const
@@ -149,6 +161,26 @@ uint8_t hawkeye_cost::cost_of_this_fill(bool& known)
   ++cst_fills_measured;
   ++cst_fill_hist.at(q);
   return q;
+}
+
+// Should this friendly data fill get CAH_CHEAP_RRPV? cost: its PC's tier is cheap. random (non-cost baseline): its PC's
+// fixed hash value is below a threshold that is steered so the random baseline demotes the same number of friendly data
+// fills as the cost tiers would have (counted on the same fills): same amount of demotion, PCs chosen without cost.
+bool hawkeye_cost::cheap_for_insertion(uint64_t pc, uint8_t tier)
+{
+  ++friendly_data_fills;
+  if (tier == hawkeye_cost_params::TIER_CHEAP)
+    ++friendly_data_cheap;
+  if (!cheap_select_random)
+    return tier == hawkeye_cost_params::TIER_CHEAP;
+  double u = static_cast<double>(hawkeye_crc(pc ^ 0x5DEECE66DULL) % 1000000) / 1000000.0;
+  bool demote = u < random_threshold;
+  if (demote)
+    ++friendly_data_random;
+  // integral control on the demotion deficit (fraction of fills): raise the threshold while random demotes too little
+  double deficit = (static_cast<double>(friendly_data_cheap) - static_cast<double>(friendly_data_random)) / static_cast<double>(friendly_data_fills);
+  random_threshold = std::clamp(random_threshold + 0.01 * deficit, 0.0, 1.0);
+  return demote;
 }
 
 std::size_t hawkeye_cost::pc_cost_index(uint64_t pc) const { return static_cast<std::size_t>(hawkeye_crc(pc) % pc_cost.size()); }
@@ -432,7 +464,7 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
     new_prediction = true;
 
   // Cost-tiered insertion of data fills (CAH_CHEAP_RRPV, CAH_EXP_RRPV; defaults give Hawkeye's 0 and 7)
-  const bool tier_fill = !hit && !is_ifetch && type != access_type::PREFETCH && type != access_type::WRITE;
+  const bool tier_fill = !hit && !is_ifetch && type != access_type::PREFETCH && type != access_type::WRITE && (tier_sampled || !is_sampled_set(set));
   const uint8_t fill_tier = tier_fill ? pc_tier(PC) : hawkeye_cost_params::TIER_MEDIUM;
 
   if (!new_prediction) {
@@ -458,7 +490,7 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
       }
     }
     rrpv.at(s).at(w) = 0;
-    if (fill_tier == hawkeye_cost_params::TIER_CHEAP && cheap_rrpv != 0) {
+    if (tier_fill && cheap_rrpv != 0 && cheap_for_insertion(PC, fill_tier)) {
       rrpv.at(s).at(w) = cheap_rrpv;
       if (measuring)
         ++ins_cheap_exp.at(0);
@@ -512,6 +544,8 @@ void hawkeye_cost::replacement_final_stats()
   for (auto c : tier_data_accesses)
     std::cout << " " << c;
   std::cout << std::endl;
+  std::cout << "Hawkeye-cost: friendly data fills " << friendly_data_fills << " cost-cheap " << friendly_data_cheap << " random-demoted "
+            << friendly_data_random << " random threshold " << random_threshold << std::endl;
   std::cout << "Hawkeye-cost: tier insertions cheap-friendly " << ins_cheap_exp.at(0) << " expensive-averse " << ins_cheap_exp.at(1) << std::endl;
   std::cout << "Hawkeye-cost: RRPV drop 0-6:";
   for (auto c : cst_rrpv_drop)
@@ -538,6 +572,8 @@ void hawkeye_cost::replacement_cache_fill(uint32_t triggering_cpu, long set, lon
     ++chk_detrains;
     if (prefetched.at(s).at(v))
       prefetch_predictor->decrement(signatures.at(s).at(v));
+    else if (detrain_weighted) // CAH_DETRAIN_W: the same step as the OPT-hit step of the PC's tier
+      demand_predictor->decrement(signatures.at(s).at(v), train_step.at(pc_tier(signatures.at(s).at(v))));
     else
       demand_predictor->decrement(signatures.at(s).at(v));
   }

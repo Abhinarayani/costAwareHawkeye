@@ -181,7 +181,7 @@ Change in speed (IPC) compared with **Hawkeye + code fix**. Positive = faster.
 | Bigger score table | 0.0 | −0.2 | −0.1 | 0.0 | 0.0 | +2.8 | +4.3 |
 | **Cheap data at level 3** | **+0.4** | **+1.4** | **+0.4** | −0.6 | **+0.5** | **+1.9** | **+0.7** |
 | Expensive data at level 6 | −0.1 | −0.2 | +0.1 | −0.8 | −0.1 | 0.0 | −0.2 |
-| Weighted learning | −0.1 | −2.3 | −2.7 | +1.7 | 0.0 | −0.2 | +0.2 |
+| Weighted learning | −0.1 | −2.3 | −2.7 | +1.7 | 0.0 | −0.2 | +0.1 |
 | Everything together | +0.4 | +1.0 | −1.8 | +0.6 | +0.5 | +5.0 | +5.4 |
 | Everything, but **random** cost groups (check) | +0.6 | −1.2 | −0.1 | +0.6 | −0.7 | +7.0 | +4.6 |
 | Everything, but **reversed** cost groups (check) | −0.2 | −1.9 | −1.8 | +0.8 | −1.5 | +5.6 | +4.2 |

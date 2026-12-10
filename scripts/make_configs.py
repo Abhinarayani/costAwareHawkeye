@@ -9,7 +9,7 @@ The third variant, mlpm, is a different machine: the MLP-aware replacement paper
 as in the MLP baseline's champsim/mlp_config.json: 8-wide core, 16 KB L1s connected straight to a 1 MB 16-way LLC
 (15 cycles, no L2), flat ~444-cycle memory; mispredict penalty 4 (gives the paper's 15-cycle minimum loop).
 
-Usage: scripts/make_configs.py [policy ...]        (default: lru hawkeye hawkeye_cost)
+Usage: scripts/make_configs.py [policy ...]        (default: lru hawkeye hawkeye_cost mlp_aware)
 Output: configs/cah/<memory>_<policy>.json
 """
 import copy
@@ -48,7 +48,7 @@ def set_path(cfg, path, value):
 
 
 def main():
-    policies = sys.argv[1:] or ["lru", "hawkeye", "hawkeye_cost"]
+    policies = sys.argv[1:] or ["lru", "hawkeye", "hawkeye_cost", "mlp_aware"]
     base = json.loads(BASE.read_text())
     OUT.mkdir(parents=True, exist_ok=True)
     for memory, timings in MEMORY.items():
