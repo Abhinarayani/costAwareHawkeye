@@ -17,6 +17,7 @@
 #ifndef TRACEREADER_H
 #define TRACEREADER_H
 
+#include <algorithm>
 #include <cstring>
 #include <deque>
 #include <memory>
@@ -110,7 +111,9 @@ void set_branch_targets(It begin, It end)
 template <typename T, typename F>
 ooo_model_instr bulk_tracereader<T, F>::operator()()
 {
-  if (std::size(instr_buffer) <= refresh_thresh) {
+  // A loop, not a single read: a ChampSim-WP block can hold only wrong-path records, which are dropped below.
+  // For the other formats a read adds instructions unless the file is exhausted, so this still reads once.
+  while (std::size(instr_buffer) <= refresh_thresh) {
     std::array<T, buffer_size - refresh_thresh> trace_read_buf;
     std::array<char, std::size(trace_read_buf) * sizeof(T)> raw_buf;
     std::size_t bytes_read;
@@ -126,10 +129,17 @@ ooo_model_instr bulk_tracereader<T, F>::operator()()
     // Inflate trace format into core model instructions
     auto begin = std::begin(trace_read_buf);
     auto end = std::next(begin, bytes_read / sizeof(T));
+    if constexpr (std::is_same_v<T, wp_instr>) {
+      // Correct path only; dropping before set_branch_targets makes each branch's target the next correct-path instruction
+      end = std::remove_if(begin, end, [](const wp_instr& t) { return !wp_is_correct_path(t); });
+    }
     std::transform(begin, end, std::back_inserter(instr_buffer), [cpu = this->cpu](T t) { return ooo_model_instr{cpu, t}; });
 
     // Set branch targets
     set_branch_targets(std::begin(instr_buffer), std::end(instr_buffer));
+
+    if (bytes_read == 0)
+      break;
   }
 
   auto retval = instr_buffer.front();
@@ -142,5 +152,6 @@ std::string get_fptr_cmd(std::string_view fname);
 } // namespace champsim
 
 champsim::tracereader get_tracereader(const std::string& fname, uint8_t cpu, bool is_cloudsuite, bool repeat);
+champsim::tracereader get_wp_tracereader(const std::string& fname, uint8_t cpu, bool repeat);
 
 #endif

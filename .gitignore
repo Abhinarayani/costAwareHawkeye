@@ -19,3 +19,4 @@ synthetic/
 /vcpkg_installed
 # Python bytecode
 __pycache__/
+/traces_wp

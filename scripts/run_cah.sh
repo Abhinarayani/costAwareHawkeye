@@ -5,6 +5,8 @@
 # A policy is a binary name (lru, hawkeye, hawkeye_cost, ...) or a cost-aware variant hc<lambda_q>[rand|inv]:
 #   hc2 = hawkeye_cost with CAH_LAMBDA_Q=2 (measured cost), hc2rand = random cost, hc2inv = inverted cost; lambda 0-3.
 # Output: results/m1/<memory>_w<warmup>_s<sim>/<trace>.<policy>.txt, then the summary (scripts/summarize_cah.py).
+# TRACE_SET=wp runs the 14 ChampSim-WP ARM traces (scripts/wp_traces.sha256, correct path only, --wp-trace) from
+# traces_wp/ into results/wp/<memory>_w<warmup>_s<sim>/. TRACES="a b" limits a run to those traces.
 # Runs whose log already holds a finished result are skipped, so an interrupted sweep can simply be restarted.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -15,8 +17,12 @@ SIM=${3:-200000000}
 JOBS=${4:-$(nproc 2>/dev/null || sysctl -n hw.ncpu)}
 shift $(( $# < 4 ? $# : 4 ))
 POLICIES=${*:-lru hawkeye}
-DIR="${TRACE_DIR:-$ROOT/traces}"
-OUT="results/m1/${MEM}_w${WARMUP}_s${SIM}"
+TRACE_SET=${TRACE_SET:-dpc3}
+case "$TRACE_SET" in
+  dpc3) LIST=scripts/dpc3_traces.sha256 EXT=.champsimtrace.xz FLAGS="" DIR="${TRACE_DIR:-$ROOT/traces}" OUT="results/m1/${MEM}_w${WARMUP}_s${SIM}" ;;
+  wp) LIST=scripts/wp_traces.sha256 EXT=.wp.trace.gz FLAGS="--wp-trace" DIR="${TRACE_DIR:-$ROOT/traces_wp}" OUT="results/wp/${MEM}_w${WARMUP}_s${SIM}" ;;
+  *) echo "TRACE_SET must be dpc3 or wp" >&2; exit 1 ;;
+esac
 mkdir -p "$OUT"
 
 # Command prefix for a policy token: environment settings + binary
@@ -39,11 +45,12 @@ for p in $POLICIES; do
 done
 
 jobs_list() {
-  awk '{sub(/\.champsimtrace\.xz$/, "", $2); print $2}' scripts/dpc3_traces.sha256 | while read -r t; do
+  awk -v ext="$EXT" '{sub(ext "$", "", $2); print $2}' "$LIST" | while read -r t; do
+    [ -n "${TRACES:-}" ] && [[ " $TRACES " != *" $t "* ]] && continue
     for p in $POLICIES; do
       log="$OUT/$t.$p.txt"
       grep -q "^CPU 0 cumulative IPC" "$log" 2>/dev/null && continue
-      echo "$(command_for "$p") -w $WARMUP -i $SIM $DIR/$t.champsimtrace.xz > $log 2>&1"
+      echo "$(command_for "$p") $FLAGS -w $WARMUP -i $SIM $DIR/$t$EXT > $log 2>&1"
     done
   done
 }

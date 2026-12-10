@@ -195,6 +195,29 @@ public:
   ooo_model_instr(uint8_t cpu, input_instr instr) : ooo_model_instr(instr, {cpu, cpu}) {}
   ooo_model_instr(uint8_t /*cpu*/, cloudsuite_instr instr) : ooo_model_instr(instr, {instr.asid[0], instr.asid[1]}) {}
 
+  // ChampSim-WP record (correct path only; the reader drops the rest). These are ARM traces, so the branch type comes from
+  // the trace's is_branch bit field, decoded as ChampSim-WP does, not from the x86 register convention used above.
+  ooo_model_instr(uint8_t cpu, wp_instr instr) : ooo_model_instr(instr, {cpu, cpu})
+  {
+    const unsigned code = instr.is_branch;
+    const bool conditional = code & (1U << 1);
+    const bool direct = code & (1U << 2);
+    const bool call = code & (1U << 3);
+    const bool ret = code & (1U << 4);
+
+    is_branch = code & 1U;
+    branch_taken = is_branch && instr.branch_taken;
+    branch = NOT_BRANCH;
+    if (is_branch) {
+      if (conditional)
+        branch = !direct ? BRANCH_OTHER : (call ? BRANCH_DIRECT_CALL : BRANCH_CONDITIONAL); // ChampSim-WP: conditional indirect "should not happen"
+      else if (direct)
+        branch = call ? BRANCH_DIRECT_CALL : BRANCH_DIRECT_JUMP;
+      else
+        branch = call ? BRANCH_INDIRECT_CALL : (ret ? BRANCH_RETURN : BRANCH_INDIRECT);
+    }
+  }
+
   [[nodiscard]] std::size_t num_mem_ops() const { return std::size(destination_memory) + std::size(source_memory); }
 };
 
