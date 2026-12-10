@@ -1,0 +1,131 @@
+[VMEM] WARNING: physical memory size is smaller than virtual memory size.
+Initialize Hawkeye state (sets=1024, ways=16, cores=1)
+Hawkeye-cost parameters: lambda_q 3 cost_mode measured l_iso 444 cost_default 4 seed 1 ifetch friendly cheap_frac 0.5 exp_frac 0.8
+Hawkeye-cost design: shct_bits 14 train_step(x2) 2,2,2 cheap_rrpv 3 exp_rrpv 7 exp_margin(x2) 8 cheap_select cost tier_sampled 1 detrain_weighted 0 tier_ifetch 0 ifetch_rrpv 0 evict_all 0
+
+*** ChampSim Multicore Out-of-Order Simulator ***
+Warmup Instructions: 10000000
+Simulation Instructions: 30000000
+Number of CPUs: 1
+Page size: 4096
+
+Off-chip DRAM Size: 16 GiB Channels: 1 Width: 64-bit Data Rate: 3205 MT/s
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+[BTB] WARNING: target of return is a lower address than the corresponding call. This is usually a problem with your trace.
+Heartbeat CPU 0 instructions: 10000003 cycles: 2975064 heartbeat IPC: 3.361 cumulative IPC: 3.361 (Simulation time: 00 hr 00 min 51 sec)
+Warmup finished CPU 0 instructions: 10000003 cycles: 2975064 cumulative IPC: 3.361 (Simulation time: 00 hr 00 min 51 sec)
+Warmup complete CPU 0 instructions: 10000003 cycles: 2975064 cumulative IPC: 3.361 (Simulation time: 00 hr 00 min 51 sec)
+Heartbeat CPU 0 instructions: 20000003 cycles: 20526750 heartbeat IPC: 0.5697 cumulative IPC: 0.5697 (Simulation time: 00 hr 03 min 30 sec)
+Heartbeat CPU 0 instructions: 30000005 cycles: 38351522 heartbeat IPC: 0.561 cumulative IPC: 0.5653 (Simulation time: 00 hr 06 min 11 sec)
+LLC MLP-COST demand fills: 83880 average: 495.1 cycles
+LLC MLP-COST histogram (20-cycle bins, last >= 780): 181 2792 3065 3639 2197 2187 1865 2264 1807 936 689 3675 1276 773 726 579 462 438 283 339 590 686 13313 326 243 253 515 419 510 503 506 593 6117 858 384 200 245 181 8932 18333
+Simulation finished CPU 0 instructions: 30000001 cycles: 55963404 cumulative IPC: 0.5361 (Simulation time: 00 hr 09 min 04 sec)
+Simulation complete CPU 0 instructions: 30000001 cycles: 55963404 cumulative IPC: 0.5361 (Simulation time: 00 hr 09 min 04 sec)
+
+ChampSim completed all CPUs
+
+=== Simulation ===
+CPU 0 runs traces_wp/benchbase_wikipedia.wp.trace.gz
+
+Region of Interest Statistics
+
+CPU 0 cumulative IPC: 0.5361 instructions: 30000001 cycles: 55963404
+CPU 0 Branch Prediction Accuracy: 97.79% MPKI: 2.912 Average ROB Occupancy at Mispredict: 55.38
+Branch type MPKI
+BRANCH_DIRECT_JUMP: 0.2519
+BRANCH_INDIRECT: 0.2365
+BRANCH_CONDITIONAL: 1.368
+BRANCH_DIRECT_CALL: 0.4601
+BRANCH_INDIRECT_CALL: 0.2034
+BRANCH_RETURN: 0.3924
+
+cpu0->LLC TOTAL        ACCESS:    1140186 HIT:    1050744 MISS:      89442 MISS_MERGE:          1
+cpu0->LLC LOAD         ACCESS:     868152 HIT:     803910 MISS:      64242 MISS_MERGE:          1
+cpu0->LLC RFO          ACCESS:      75114 HIT:      56618 MISS:      18496 MISS_MERGE:          0
+cpu0->LLC PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->LLC WRITE        ACCESS:     185481 HIT:     179919 MISS:       5562 MISS_MERGE:          0
+cpu0->LLC TRANSLATION  ACCESS:      11439 HIT:      10297 MISS:       1142 MISS_MERGE:          0
+cpu0->LLC PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->LLC AVERAGE MISS LATENCY: 909.9 cycles
+cpu0->cpu0_DTLB TOTAL        ACCESS:    8412876 HIT:    8274098 MISS:     138778 MISS_MERGE:      56211
+cpu0->cpu0_DTLB LOAD         ACCESS:    8412876 HIT:    8274098 MISS:     138778 MISS_MERGE:      56211
+cpu0->cpu0_DTLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_DTLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_DTLB AVERAGE MISS LATENCY: 16.73 cycles
+cpu0->cpu0_ITLB TOTAL        ACCESS:    4844602 HIT:    4611253 MISS:     233349 MISS_MERGE:     149619
+cpu0->cpu0_ITLB LOAD         ACCESS:    4844602 HIT:    4611253 MISS:     233349 MISS_MERGE:     149619
+cpu0->cpu0_ITLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_ITLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_ITLB AVERAGE MISS LATENCY: 9.157 cycles
+cpu0->cpu0_L1D TOTAL        ACCESS:    8437356 HIT:    7688422 MISS:     748934 MISS_MERGE:     358997
+cpu0->cpu0_L1D LOAD         ACCESS:    4657548 HIT:    4199039 MISS:     458509 MISS_MERGE:     155125
+cpu0->cpu0_L1D RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1D WRITE        ACCESS:    3755328 HIT:    3476406 MISS:     278922 MISS_MERGE:     203808
+cpu0->cpu0_L1D TRANSLATION  ACCESS:      24480 HIT:      12977 MISS:      11503 MISS_MERGE:         64
+cpu0->cpu0_L1D PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1D AVERAGE MISS LATENCY: 204.4 cycles
+cpu0->cpu0_L1I TOTAL        ACCESS:    4844602 HIT:    3993265 MISS:     851337 MISS_MERGE:     286569
+cpu0->cpu0_L1I LOAD         ACCESS:    4844602 HIT:    3993265 MISS:     851337 MISS_MERGE:     286569
+cpu0->cpu0_L1I RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_L1I PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_L1I AVERAGE MISS LATENCY: 16.77 cycles
+cpu0->cpu0_STLB TOTAL        ACCESS:     166297 HIT:     155662 MISS:      10635 MISS_MERGE:          0
+cpu0->cpu0_STLB LOAD         ACCESS:     166297 HIT:     155662 MISS:      10635 MISS_MERGE:          0
+cpu0->cpu0_STLB RFO          ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB PREFETCH     ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB WRITE        ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB TRANSLATION  ACCESS:          0 HIT:          0 MISS:          0 MISS_MERGE:          0
+cpu0->cpu0_STLB PREFETCH REQUESTED:          0 ISSUED:          0 USEFUL:          0 USELESS:          0
+cpu0->cpu0_STLB AVERAGE MISS LATENCY: 122.7 cycles
+
+DRAM Statistics
+
+Channel 0 RQ ROW_BUFFER_HIT:        167
+  ROW_BUFFER_MISS:      83556
+  AVG DBUS CONGESTED CYCLE: 3.03
+Channel 0 WQ ROW_BUFFER_HIT:       1234
+  ROW_BUFFER_MISS:      71024
+  FULL:          0
+Channel 0 REFRESHES ISSUED:       4664
+Hawkeye statistics below cover the measured region only (cleared at end of warmup: yes)
+OPTgen accesses: 12678
+OPTgen hits: 11480
+OPTgen hit rate: 90.5506%
+Hawkeye check: sampled_sets 16
+Hawkeye check: miss_tagcheck_calls 89442
+Hawkeye check: find_victim_calls 89441
+Hawkeye check: detrain_decisions 474
+Hawkeye check: detrains 474
+Hawkeye check: fills 89441
+Hawkeye check: evicting_fills 89441
+Hawkeye check: sampled_evicting_fills 1296
+Hawkeye-cost: fills_measured 83880 fills_default 5561
+Hawkeye-cost: stored cost levels 0-7: 5376 7600 6278 2430 5589 1673 1023 53911
+Hawkeye-cost: decisions 35374 changed 16622
+Hawkeye-cost: average victim cost 3.89108 plain-Hawkeye victim cost 5.81814
+Hawkeye-cost: victims without measured cost 10600
+Hawkeye-class data: demand hits 314247 misses 75690 fills predicted friendly 51713 averse 23977
+Hawkeye-class ifetch: demand hits 556578 misses 8190 fills predicted friendly 8138 averse 52
+Hawkeye-cost: PC tier at data accesses cheap/medium/expensive/no-cost-yet: 34452 32628 124591 198266
+Hawkeye-cost: friendly data fills 74366 cost-cheap 17733 random-demoted 0 random threshold 0
+Hawkeye-cost: tier insertions cheap-friendly 17733 expensive-averse 0
+Hawkeye-cost: RRPV drop 0-6: 22262 3949 4207 4805 125 26 0
+

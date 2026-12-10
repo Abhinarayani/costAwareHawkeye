@@ -21,6 +21,10 @@
 //                     baseline: PCs chosen by a hash, at the same running share as the cost tiers mark cheap  default cost
 //   CAH_TIER_SAMPLED  1 | 0: apply the tiered insertion in Hawkeye's sampled sets too        default 1
 //   CAH_DETRAIN_W     0 | 1: detrain by the tier weight (like the OPT-hit step) instead of 1  default 0
+//   CAH_TIER_IFETCH   0 | 1: instruction-fetch fills also take the cost path (cheap code demoted)  default 0
+//   CAH_IFETCH_RRPV   insertion RRPV of friendly instruction-fetch fills (code safety valve)  default 0
+//   CAH_EVICT_ALL     0 | 1: the CAH_LAMBDA_Q victim rule scores every line of a non-sampled set, averse ones included
+//                     (LIN-like), instead of only all-friendly sets                            default 0
 
 #include <cstdint>
 

@@ -94,6 +94,9 @@ struct hawkeye_cost : public champsim::modules::replacement {
   bool cheap_select_random;
   bool tier_sampled;
   bool detrain_weighted;
+  bool tier_ifetch;
+  uint32_t ifetch_rrpv;
+  bool evict_all;
   uint64_t friendly_data_fills = 0; // friendly demand data fills (all phases), the share base of the random baseline
   uint64_t friendly_data_cheap = 0; // ... of which the cost tiers mark cheap
   uint64_t friendly_data_random = 0; // ... demoted by the random baseline

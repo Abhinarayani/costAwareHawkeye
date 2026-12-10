@@ -87,8 +87,11 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
       exp_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_EXP_RRPV", std::to_string(maxRRPV))))),
       exp_margin(static_cast<unsigned short>(COST_PC_PREDICTOR::SCALE * std::stoul(env_or("CAH_EXP_MARGIN", "4")))),
       cheap_select_random(parse_select(env_or("CAH_CHEAP_SELECT", "cost"))), tier_sampled(env_or("CAH_TIER_SAMPLED", "1") != "0"),
-      detrain_weighted(env_or("CAH_DETRAIN_W", "0") != "0")
+      detrain_weighted(env_or("CAH_DETRAIN_W", "0") != "0"), tier_ifetch(env_or("CAH_TIER_IFETCH", "0") != "0"),
+      ifetch_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_IFETCH_RRPV", "0")))), evict_all(env_or("CAH_EVICT_ALL", "0") != "0")
 {
+  if (ifetch_rrpv > maxRRPV - 1)
+    throw std::invalid_argument("CAH_IFETCH_RRPV must be 0-6 (code stays friendly)");
   rng_seed = std::stoull(env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)));
   {
     // CAH_TRAIN_W "a,b,c": OPT-hit increment for cheap, medium, expensive PCs, in Hawkeye steps (scaled by 2)
@@ -135,7 +138,8 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
   std::cout << "Hawkeye-cost design: shct_bits " << shct_bits << " train_step(x" << COST_PC_PREDICTOR::SCALE << ") " << train_step.at(0) << ","
             << train_step.at(1) << "," << train_step.at(2) << " cheap_rrpv " << cheap_rrpv << " exp_rrpv " << exp_rrpv << " exp_margin(x"
             << COST_PC_PREDICTOR::SCALE << ") " << exp_margin << " cheap_select " << (cheap_select_random ? "random" : "cost") << " tier_sampled "
-            << tier_sampled << " detrain_weighted " << detrain_weighted << std::endl;
+            << tier_sampled << " detrain_weighted " << detrain_weighted << " tier_ifetch " << tier_ifetch << " ifetch_rrpv " << ifetch_rrpv << " evict_all "
+            << evict_all << std::endl;
 }
 
 uint8_t hawkeye_cost::quantize(uint32_t cycles) const
@@ -288,6 +292,34 @@ long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long 
   pending_detrain.at(s) = -1;
   pending_cost_victim.at(s) = -1;
   pending_plain_victim.at(s) = -1;
+
+  // CAH_EVICT_ALL (LIN-like): in a non-sampled set, score every line, averse ones included. Plain Hawkeye's victim (first
+  // RRPV-7 line, else the oldest) is kept for the statistics. Off by default; sampled sets never use it.
+  if (evict_all && lambda_q > 0.0 && !is_sampled_set(set)) {
+    long plain = -1;
+    for (long i = 0; i < NUM_WAY && plain < 0; i++)
+      if (rrpv.at(s).at(static_cast<std::size_t>(i)) == maxRRPV)
+        plain = i;
+    double best_score = -1e300;
+    long cost_victim = -1;
+    uint32_t max_rrip = 0;
+    for (long i = 0; i < NUM_WAY; i++) {
+      auto w = static_cast<std::size_t>(i);
+      if (plain < 0 && rrpv.at(s).at(w) >= max_rrip) {
+        max_rrip = rrpv.at(s).at(w);
+        pending_plain_victim.at(s) = i;
+      }
+      double score = hawkeye_cost_params::RRPV_WEIGHT * rrpv.at(s).at(w) - lambda_q * cost_q.at(s).at(w);
+      if (score >= best_score) {
+        best_score = score;
+        cost_victim = i;
+      }
+    }
+    if (plain >= 0)
+      pending_plain_victim.at(s) = plain;
+    pending_cost_victim.at(s) = cost_victim;
+    return cost_victim;
+  }
 
   // Look for a maxRRPV (cache-averse) line: plain Hawkeye, cost never used (specification V3)
   for (long i = 0; i < NUM_WAY; i++) {
@@ -464,7 +496,8 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
     new_prediction = true;
 
   // Cost-tiered insertion of data fills (CAH_CHEAP_RRPV, CAH_EXP_RRPV; defaults give Hawkeye's 0 and 7)
-  const bool tier_fill = !hit && !is_ifetch && type != access_type::PREFETCH && type != access_type::WRITE && (tier_sampled || !is_sampled_set(set));
+  const bool tier_fill = !hit && (!is_ifetch || tier_ifetch) && type != access_type::PREFETCH && type != access_type::WRITE
+                         && (tier_sampled || !is_sampled_set(set));
   const uint8_t fill_tier = tier_fill ? pc_tier(PC) : hawkeye_cost_params::TIER_MEDIUM;
 
   if (!new_prediction) {
@@ -490,8 +523,10 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
       }
     }
     rrpv.at(s).at(w) = 0;
+    if (!hit && is_ifetch && ifetch_rrpv != 0) // code safety valve: friendly code starts less protected
+      rrpv.at(s).at(w) = ifetch_rrpv;
     if (tier_fill && cheap_rrpv != 0 && cheap_for_insertion(PC, fill_tier)) {
-      rrpv.at(s).at(w) = cheap_rrpv;
+      rrpv.at(s).at(w) = std::max(rrpv.at(s).at(w), cheap_rrpv);
       if (measuring)
         ++ins_cheap_exp.at(0);
     }
