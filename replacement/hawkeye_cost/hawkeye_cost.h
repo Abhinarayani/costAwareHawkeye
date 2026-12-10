@@ -13,6 +13,7 @@
 #include "cache.h"
 #include "../hawkeye/hawkeye_params.h"
 #include "../hawkeye/hawkeye_predictor.h"
+#include "cost_predictor.h"
 #include "modules.h"
 #include "../hawkeye/optgen.h"
 #include "hawkeye_cost_params.h"
@@ -34,8 +35,8 @@ struct hawkeye_cost : public champsim::modules::replacement {
   std::vector<std::vector<uint64_t>> signatures;
   std::vector<std::vector<bool>> prefetched;
 
-  std::unique_ptr<HAWKEYE_PC_PREDICTOR> demand_predictor;
-  std::unique_ptr<HAWKEYE_PC_PREDICTOR> prefetch_predictor;
+  std::unique_ptr<COST_PC_PREDICTOR> demand_predictor;
+  std::unique_ptr<COST_PC_PREDICTOR> prefetch_predictor;
 
   std::vector<OPTgen> perset_optgen;
   std::vector<std::map<uint64_t, ADDR_INFO>> addr_history;
@@ -69,6 +70,26 @@ struct hawkeye_cost : public champsim::modules::replacement {
   // CAH_DUMP=<file>: measured-region LLC demand stream for offline analysis (statistics only). One text line per
   // demand tag check "A <block> <pc> <hit> <ifetch>" and per demand fill with a measured cost "F <block> <pc> <cycles> <ifetch>"
   std::unique_ptr<std::ofstream> dump;
+
+  // Per-PC cost table (see hawkeye_cost_params.h); a negative entry has no measured miss yet (tier medium)
+  std::vector<double> pc_cost;
+  double cheap_frac;
+  double exp_frac;
+  std::size_t pc_cost_index(uint64_t pc) const;
+  uint8_t pc_tier(uint64_t pc) const;      // tier used by the design: measured, or the random / inverted control
+  uint8_t measured_tier(uint64_t pc) const; // tier from the cost table
+  uint64_t rng_seed;
+  void pc_cost_update(uint64_t pc, uint32_t cycles);
+  std::array<uint64_t, 4> tier_data_accesses{};
+
+  // Cost-aware training and insertion (all off by default, see hawkeye_cost_params.h)
+  unsigned int shct_bits;
+  std::array<unsigned short, 3> train_step{}; // scaled OPT-hit increment per PC tier
+  uint32_t cheap_rrpv;
+  uint32_t exp_rrpv;
+  unsigned short exp_margin; // scaled
+  std::array<uint64_t, 2> ins_cheap_exp{}; // fills inserted at cheap_rrpv / exp_rrpv because of the tier rule
+ // PC tier at demand data tag checks: cheap, medium, expensive, no cost yet
 
   // Statistics cover the measured region only: they are cleared the first time the cache is out of warmup
   bool measuring = false;

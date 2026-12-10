@@ -69,8 +69,33 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
       cost_q(static_cast<std::size_t>(NUM_SET), std::vector<uint8_t>(static_cast<std::size_t>(NUM_WAY), static_cast<uint8_t>(cost_default))),
       cost_known(static_cast<std::size_t>(NUM_SET), std::vector<bool>(static_cast<std::size_t>(NUM_WAY), false)),
       pending_cost_victim(static_cast<std::size_t>(NUM_SET), -1), pending_plain_victim(static_cast<std::size_t>(NUM_SET), -1),
-      ifetch(parse_ifetch(env_or("CAH_IFETCH", "normal")))
+      ifetch(parse_ifetch(env_or("CAH_IFETCH", "normal"))),
+      pc_cost(std::size_t{1} << hawkeye_cost_params::PC_COST_BITS, -1.0),
+      cheap_frac(std::stod(env_or("CAH_CHEAP_FRAC", std::to_string(hawkeye_cost_params::DEFAULT_CHEAP_FRAC)))),
+      exp_frac(std::stod(env_or("CAH_EXP_FRAC", std::to_string(hawkeye_cost_params::DEFAULT_EXP_FRAC)))),
+      shct_bits(static_cast<unsigned int>(std::stoul(env_or("CAH_SHCT_BITS", std::to_string(hawkeye_params::SHCT_BITS_1CORE))))),
+      cheap_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_CHEAP_RRPV", "0")))),
+      exp_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_EXP_RRPV", std::to_string(maxRRPV))))),
+      exp_margin(static_cast<unsigned short>(COST_PC_PREDICTOR::SCALE * std::stoul(env_or("CAH_EXP_MARGIN", "4"))))
 {
+  rng_seed = std::stoull(env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)));
+  {
+    // CAH_TRAIN_W "a,b,c": OPT-hit increment for cheap, medium, expensive PCs, in Hawkeye steps (scaled by 2)
+    std::string w = env_or("CAH_TRAIN_W", "1,1,1");
+    std::size_t pos = 0;
+    for (std::size_t t = 0; t < 3; t++) {
+      std::size_t end = w.find(',', pos);
+      double v = std::stod(w.substr(pos, end == std::string::npos ? std::string::npos : end - pos));
+      if (v < 1.0 || v > 4.0)
+        throw std::invalid_argument("CAH_TRAIN_W weights must be between 1 and 4");
+      train_step.at(t) = static_cast<unsigned short>(std::lround(COST_PC_PREDICTOR::SCALE * v));
+      if (end == std::string::npos && t < 2)
+        throw std::invalid_argument("CAH_TRAIN_W needs three weights: cheap,medium,expensive");
+      pos = end + 1;
+    }
+  }
+  if (cheap_rrpv > maxRRPV - 1 || exp_rrpv < 1 || exp_rrpv > maxRRPV)
+    throw std::invalid_argument("CAH_CHEAP_RRPV must be 0-6 (friendly) and CAH_EXP_RRPV 1-7");
   // No pinning (specification V5): a line at RRPV 6 with the highest cost must still be evicted before one at RRPV 0
   if (lambda_q < 0.0 || lambda_q > hawkeye_cost_params::MAX_LAMBDA_Q)
     throw std::invalid_argument("CAH_LAMBDA_Q must be between 0 and 3");
@@ -84,9 +109,9 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
   if (auto path = env_or("CAH_DUMP", ""); !path.empty())
     dump = std::make_unique<std::ofstream>(path);
 
-  uint64_t shct_size = (num_cores > 1) ? (1ULL << hawkeye_params::SHCT_BITS_MULTICORE) : (1ULL << hawkeye_params::SHCT_BITS_1CORE);
-  demand_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
-  prefetch_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
+  uint64_t shct_size = (num_cores > 1) ? (1ULL << hawkeye_params::SHCT_BITS_MULTICORE) : (1ULL << shct_bits);
+  demand_predictor = std::make_unique<COST_PC_PREDICTOR>(shct_size);
+  prefetch_predictor = std::make_unique<COST_PC_PREDICTOR>(shct_size);
 
   for (long i = 0; i < NUM_SET; i++) {
     perset_optgen.at(static_cast<std::size_t>(i)).init(static_cast<uint64_t>(NUM_WAY) - hawkeye_params::OPTGEN_CAPACITY_REDUCTION);
@@ -95,7 +120,10 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
   std::cout << "Initialize Hawkeye state (sets=" << NUM_SET << ", ways=" << NUM_WAY << ", cores=" << num_cores << ")" << std::endl;
   std::cout << "Hawkeye-cost parameters: lambda_q " << lambda_q << " cost_mode " << mode_name(mode) << " l_iso " << l_iso << " cost_default "
             << cost_default << " seed " << env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)) << " ifetch "
-            << (ifetch == ifetch_mode::friendly ? "friendly" : "normal") << std::endl;
+            << (ifetch == ifetch_mode::friendly ? "friendly" : "normal") << " cheap_frac " << cheap_frac << " exp_frac " << exp_frac << std::endl;
+  std::cout << "Hawkeye-cost design: shct_bits " << shct_bits << " train_step(x" << COST_PC_PREDICTOR::SCALE << ") " << train_step.at(0) << ","
+            << train_step.at(1) << "," << train_step.at(2) << " cheap_rrpv " << cheap_rrpv << " exp_rrpv " << exp_rrpv << " exp_margin(x"
+            << COST_PC_PREDICTOR::SCALE << ") " << exp_margin << std::endl;
 }
 
 uint8_t hawkeye_cost::quantize(uint32_t cycles) const
@@ -121,6 +149,32 @@ uint8_t hawkeye_cost::cost_of_this_fill(bool& known)
   ++cst_fills_measured;
   ++cst_fill_hist.at(q);
   return q;
+}
+
+std::size_t hawkeye_cost::pc_cost_index(uint64_t pc) const { return static_cast<std::size_t>(hawkeye_crc(pc) % pc_cost.size()); }
+
+uint8_t hawkeye_cost::pc_tier(uint64_t pc) const
+{
+  if (mode == cost_mode::random) // control: a fixed pseudo-random tier per PC, no cost information
+    return static_cast<uint8_t>(hawkeye_crc(pc ^ (0x9E3779B97F4A7C15ULL * (rng_seed + 1))) % 3);
+  uint8_t t = measured_tier(pc);
+  return (mode == cost_mode::inverted) ? static_cast<uint8_t>(2 - t) : t;
+}
+
+uint8_t hawkeye_cost::measured_tier(uint64_t pc) const
+{
+  double c = pc_cost.at(pc_cost_index(pc));
+  if (c < 0.0)
+    return hawkeye_cost_params::TIER_MEDIUM;
+  if (c < cheap_frac * l_iso)
+    return hawkeye_cost_params::TIER_CHEAP;
+  return (c >= exp_frac * l_iso) ? hawkeye_cost_params::TIER_EXPENSIVE : hawkeye_cost_params::TIER_MEDIUM;
+}
+
+void hawkeye_cost::pc_cost_update(uint64_t pc, uint32_t cycles)
+{
+  double& c = pc_cost.at(pc_cost_index(pc));
+  c = (c < 0.0) ? cycles : c + hawkeye_cost_params::PC_COST_EWMA * (cycles - c);
 }
 
 bool hawkeye_cost::is_sampled_set(long set) const
@@ -182,6 +236,8 @@ void hawkeye_cost::start_measuring_if_warmup_ended()
   cls_misses.fill(0);
   cls_fills_friendly.fill(0);
   cls_fills_averse.fill(0);
+  tier_data_accesses.fill(0);
+  ins_cheap_exp.fill(0);
 }
 
 long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, const champsim::cache_block* current_set, champsim::address ip,
@@ -258,6 +314,10 @@ void hawkeye_cost::update_replacement_state(uint32_t triggering_cpu, long set, l
   if (type != access_type::WRITE && type != access_type::PREFETCH) {
     auto c = static_cast<std::size_t>(intern_->last_access_is_ifetch);
     ++(hit ? cls_hits : cls_misses).at(c);
+    if (!intern_->last_access_is_ifetch && measuring) {
+      uint8_t t = pc_cost.at(pc_cost_index(ip.to<uint64_t>())) < 0.0 ? 3 : pc_tier(ip.to<uint64_t>());
+      ++tier_data_accesses.at(t);
+    }
     if (dump && measuring)
       *dump << "A " << std::hex << (full_addr.to<uint64_t>() >> 6) << " " << ip.to<uint64_t>() << std::dec << " " << int{hit != 0} << " " << c << "\n";
   }
@@ -312,8 +372,9 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
       if (!wrap && perset_optgen.at(s).should_cache(curr_quanta, last_quanta)) {
         if (addr_history.at(sampler_set)[sampler_tag].prefetched)
           prefetch_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC);
-        else
-          demand_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC);
+        else // cost-weighted training: an OPT hit of an expensive PC counts more (CAH_TRAIN_W; 1,1,1 = Hawkeye)
+          demand_predictor->increment(addr_history.at(sampler_set)[sampler_tag].PC,
+                                      train_step.at(pc_tier(addr_history.at(sampler_set)[sampler_tag].PC)));
       } else {
         if (addr_history.at(sampler_set)[sampler_tag].prefetched)
           prefetch_predictor->decrement(addr_history.at(sampler_set)[sampler_tag].PC);
@@ -370,8 +431,18 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
   if (is_ifetch && ifetch == ifetch_mode::friendly)
     new_prediction = true;
 
+  // Cost-tiered insertion of data fills (CAH_CHEAP_RRPV, CAH_EXP_RRPV; defaults give Hawkeye's 0 and 7)
+  const bool tier_fill = !hit && !is_ifetch && type != access_type::PREFETCH && type != access_type::WRITE;
+  const uint8_t fill_tier = tier_fill ? pc_tier(PC) : hawkeye_cost_params::TIER_MEDIUM;
+
   if (!new_prediction) {
     rrpv.at(s).at(w) = maxRRPV;
+    if (fill_tier == hawkeye_cost_params::TIER_EXPENSIVE && exp_rrpv != maxRRPV
+        && demand_predictor->value(PC) + exp_margin >= COST_PC_PREDICTOR::THRESHOLD) {
+      rrpv.at(s).at(w) = exp_rrpv;
+      if (measuring)
+        ++ins_cheap_exp.at(1);
+    }
   } else {
     rrpv.at(s).at(w) = 0;
     if (!hit) {
@@ -387,6 +458,11 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
       }
     }
     rrpv.at(s).at(w) = 0;
+    if (fill_tier == hawkeye_cost_params::TIER_CHEAP && cheap_rrpv != 0) {
+      rrpv.at(s).at(w) = cheap_rrpv;
+      if (measuring)
+        ++ins_cheap_exp.at(0);
+    }
   }
 }
 
@@ -432,6 +508,11 @@ void hawkeye_cost::replacement_final_stats()
     std::cout << "Hawkeye-class " << cls_name[c] << ": demand hits " << cls_hits.at(c) << " misses " << cls_misses.at(c) << " fills predicted friendly "
               << cls_fills_friendly.at(c) << " averse " << cls_fills_averse.at(c) << std::endl;
   }
+  std::cout << "Hawkeye-cost: PC tier at data accesses cheap/medium/expensive/no-cost-yet:";
+  for (auto c : tier_data_accesses)
+    std::cout << " " << c;
+  std::cout << std::endl;
+  std::cout << "Hawkeye-cost: tier insertions cheap-friendly " << ins_cheap_exp.at(0) << " expensive-averse " << ins_cheap_exp.at(1) << std::endl;
   std::cout << "Hawkeye-cost: RRPV drop 0-6:";
   for (auto c : cst_rrpv_drop)
     std::cout << " " << c;
@@ -478,6 +559,9 @@ void hawkeye_cost::replacement_cache_fill(uint32_t triggering_cpu, long set, lon
   }
   pending_cost_victim.at(s) = -1;
   pending_plain_victim.at(s) = -1;
+
+  if (intern_->last_fill_mlp_cost_valid)
+    pc_cost_update(ip.to<uint64_t>(), intern_->last_fill_mlp_cost);
 
   if (dump && measuring && intern_->last_fill_mlp_cost_valid)
     *dump << "F " << std::hex << (full_addr.to<uint64_t>() >> 6) << " " << ip.to<uint64_t>() << std::dec << " " << intern_->last_fill_mlp_cost << " "

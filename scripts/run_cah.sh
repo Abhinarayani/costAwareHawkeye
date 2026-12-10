@@ -37,7 +37,9 @@ command_for() {
       [ "${BASH_REMATCH[2]}" = inv ] && mode=inverted
       local ifetch=normal
       [ "${BASH_REMATCH[3]}" = if ] && ifetch=friendly
-      echo "CAH_LAMBDA_Q=${BASH_REMATCH[1]} CAH_COST_MODE=$mode CAH_IFETCH=$ifetch bin/champsim_cah_${MEM}_hawkeye_cost" ;;
+      local liso=220
+      [ "$MEM" = mlpm ] && liso=444 # isolated-miss cost of the MLP machine (MLP baseline: 440-459 cycles)
+      echo "CAH_LAMBDA_Q=${BASH_REMATCH[1]} CAH_COST_MODE=$mode CAH_IFETCH=$ifetch CAH_L_ISO=$liso bin/champsim_cah_${MEM}_hawkeye_cost" ;;
     *) echo "bin/champsim_cah_${MEM}_$1" ;;
   esac
 }

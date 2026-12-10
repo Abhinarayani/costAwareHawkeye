@@ -9,6 +9,14 @@
 //   CAH_L_ISO         isolated-miss cost in cycles (quantizer scale) default 220 (M2 check C, flat memory)
 //   CAH_COST_DEFAULT  cost level of a line without a measured cost   default 4
 //   CAH_SEED          random-number seed for COST_MODE=random       default 1
+//   CAH_CHEAP_FRAC    PC cost tier "cheap" below this * L_iso        default 0.5
+//   CAH_EXP_FRAC      PC cost tier "expensive" from this * L_iso     default 0.8
+//   CAH_SHCT_BITS     predictor entries = 2^bits                     default 11 (Hawkeye single-core)
+//   CAH_TRAIN_W       OPT-hit training weight cheap,medium,expensive default 1,1,1 (Hawkeye); plan: 1,1.5,2
+//   CAH_CHEAP_RRPV    insertion RRPV of a friendly line of a cheap PC                default 0 (Hawkeye); plan: 3
+//   CAH_EXP_RRPV      insertion RRPV of an averse line of an expensive PC whose
+//                     predictor counter is within CAH_EXP_MARGIN of the threshold  default 7 (Hawkeye); plan: 6
+//   CAH_EXP_MARGIN    in Hawkeye counter steps                       default 4
 
 #include <cstdint>
 
@@ -28,6 +36,14 @@ constexpr double DEFAULT_LAMBDA_Q = 0.0;
 constexpr double DEFAULT_L_ISO = 220.0;
 constexpr uint32_t DEFAULT_COST_DEFAULT = 4; // mcf average cost 118.5 cycles -> level 4
 constexpr uint64_t DEFAULT_SEED = 1;
+
+// Per-PC cost table: running average (weight 1/4 per new miss) of the measured cost of each PC's LLC demand misses,
+// indexed by hawkeye_crc(PC) like the predictor. 16K entries: server traces have tens of thousands of load PCs.
+constexpr unsigned int PC_COST_BITS = 14;
+constexpr double PC_COST_EWMA = 0.25;
+constexpr double DEFAULT_CHEAP_FRAC = 0.5;
+constexpr double DEFAULT_EXP_FRAC = 0.8;
+enum : uint8_t { TIER_CHEAP = 0, TIER_MEDIUM = 1, TIER_EXPENSIVE = 2 };
 } // namespace hawkeye_cost_params
 
 #endif
