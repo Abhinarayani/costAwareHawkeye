@@ -175,6 +175,7 @@ bool CACHE::handle_fill(const fill_type& fill)
   // find victim
   auto [set_begin, set_end] = get_set_span(fill.address);
   auto way = std::find_if_not(set_begin, set_end, [](auto x) { return x.valid; });
+  last_access_is_ifetch = is_ifetch(fill.ip, fill.v_address);
   if (way == set_end) {
     way = std::next(set_begin, impl_find_victim(fill.cpu, fill.instr_id, get_set_index(fill.address), &*set_begin, fill.ip, fill.address, fill.type));
   }
@@ -279,6 +280,7 @@ bool CACHE::try_hit(const tag_lookup_type& handle_pkt)
 
   // update replacement policy
   const auto way_idx = std::distance(set_begin, way);
+  last_access_is_ifetch = is_ifetch(handle_pkt.ip, handle_pkt.v_address);
   impl_update_replacement_state(handle_pkt.cpu, get_set_index(handle_pkt.address), way_idx, module_address(handle_pkt), handle_pkt.ip, {}, handle_pkt.type,
                                 hit);
 
@@ -424,6 +426,12 @@ auto CACHE::initiate_tag_check(champsim::channel* ul)
 
     return retval;
   };
+}
+
+bool CACHE::is_ifetch(champsim::address ip, champsim::address v_address)
+{
+  // ooo_cpu builds a fetch request with v_address = ip; a data access lies in its own instruction's block only rarely
+  return ip != champsim::address{} && champsim::block_number{ip} == champsim::block_number{v_address};
 }
 
 bool CACHE::is_mlp_demand(access_type type)

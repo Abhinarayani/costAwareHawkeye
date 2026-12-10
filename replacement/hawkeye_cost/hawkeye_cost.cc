@@ -31,6 +31,15 @@ hawkeye_cost::cost_mode parse_mode(const std::string& s)
   throw std::invalid_argument("CAH_COST_MODE must be measured, random or inverted, not '" + s + "'");
 }
 
+hawkeye_cost::ifetch_mode parse_ifetch(const std::string& s)
+{
+  if (s == "normal")
+    return hawkeye_cost::ifetch_mode::normal;
+  if (s == "friendly")
+    return hawkeye_cost::ifetch_mode::friendly;
+  throw std::invalid_argument("CAH_IFETCH must be normal or friendly, not '" + s + "'");
+}
+
 const char* mode_name(hawkeye_cost::cost_mode m)
 {
   switch (m) {
@@ -59,7 +68,8 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
       mode(parse_mode(env_or("CAH_COST_MODE", "measured"))), rng(std::stoull(env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)))),
       cost_q(static_cast<std::size_t>(NUM_SET), std::vector<uint8_t>(static_cast<std::size_t>(NUM_WAY), static_cast<uint8_t>(cost_default))),
       cost_known(static_cast<std::size_t>(NUM_SET), std::vector<bool>(static_cast<std::size_t>(NUM_WAY), false)),
-      pending_cost_victim(static_cast<std::size_t>(NUM_SET), -1), pending_plain_victim(static_cast<std::size_t>(NUM_SET), -1)
+      pending_cost_victim(static_cast<std::size_t>(NUM_SET), -1), pending_plain_victim(static_cast<std::size_t>(NUM_SET), -1),
+      ifetch(parse_ifetch(env_or("CAH_IFETCH", "normal")))
 {
   // No pinning (specification V5): a line at RRPV 6 with the highest cost must still be evicted before one at RRPV 0
   if (lambda_q < 0.0 || lambda_q > hawkeye_cost_params::MAX_LAMBDA_Q)
@@ -81,7 +91,8 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
 
   std::cout << "Initialize Hawkeye state (sets=" << NUM_SET << ", ways=" << NUM_WAY << ", cores=" << num_cores << ")" << std::endl;
   std::cout << "Hawkeye-cost parameters: lambda_q " << lambda_q << " cost_mode " << mode_name(mode) << " l_iso " << l_iso << " cost_default "
-            << cost_default << " seed " << env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)) << std::endl;
+            << cost_default << " seed " << env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)) << " ifetch "
+            << (ifetch == ifetch_mode::friendly ? "friendly" : "normal") << std::endl;
 }
 
 uint8_t hawkeye_cost::quantize(uint32_t cycles) const
@@ -164,6 +175,10 @@ void hawkeye_cost::start_measuring_if_warmup_ended()
   cst_plain_cost_sum = 0;
   cst_victim_default = 0;
   cst_rrpv_drop.fill(0);
+  cls_hits.fill(0);
+  cls_misses.fill(0);
+  cls_fills_friendly.fill(0);
+  cls_fills_averse.fill(0);
 }
 
 long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long set, const champsim::cache_block* current_set, champsim::address ip,
@@ -236,6 +251,11 @@ void hawkeye_cost::update_replacement_state(uint32_t triggering_cpu, long set, l
 {
   (void)victim_addr;
   start_measuring_if_warmup_ended();
+
+  if (type != access_type::WRITE && type != access_type::PREFETCH) {
+    auto c = static_cast<std::size_t>(intern_->last_access_is_ifetch);
+    ++(hit ? cls_hits : cls_misses).at(c);
+  }
 
   if (!hit) {
     ++chk_miss_tagcheck_calls;
@@ -339,6 +359,12 @@ void hawkeye_cost::hawkeye_update(uint32_t triggering_cpu, long set, long way, c
   bool new_prediction = (type == access_type::PREFETCH) ? prefetch_predictor->get_prediction(PC) : demand_predictor->get_prediction(PC);
   signatures.at(s).at(w) = PC;
 
+  const bool is_ifetch = intern_->last_access_is_ifetch && type != access_type::PREFETCH;
+  if (!hit)
+    ++(new_prediction ? cls_fills_friendly : cls_fills_averse).at(static_cast<std::size_t>(is_ifetch));
+  if (is_ifetch && ifetch == ifetch_mode::friendly)
+    new_prediction = true;
+
   if (!new_prediction) {
     rrpv.at(s).at(w) = maxRRPV;
   } else {
@@ -396,6 +422,11 @@ void hawkeye_cost::replacement_final_stats()
   std::cout << "Hawkeye-cost: average victim cost " << avg(cst_victim_cost_sum, cst_decisions) << " plain-Hawkeye victim cost "
             << avg(cst_plain_cost_sum, cst_decisions) << std::endl;
   std::cout << "Hawkeye-cost: victims without measured cost " << cst_victim_default << std::endl;
+  const char* cls_name[2] = {"data", "ifetch"};
+  for (std::size_t c = 0; c < 2; c++) {
+    std::cout << "Hawkeye-class " << cls_name[c] << ": demand hits " << cls_hits.at(c) << " misses " << cls_misses.at(c) << " fills predicted friendly "
+              << cls_fills_friendly.at(c) << " averse " << cls_fills_averse.at(c) << std::endl;
+  }
   std::cout << "Hawkeye-cost: RRPV drop 0-6:";
   for (auto c : cst_rrpv_drop)
     std::cout << " " << c;

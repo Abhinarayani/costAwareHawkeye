@@ -122,6 +122,7 @@ private:
   bool handle_write(const tag_lookup_type& handle_pkt);
   void update_mlp_cost();
   static bool is_mlp_demand(access_type type);
+  static bool is_ifetch(champsim::address ip, champsim::address v_address);
   void finish_packet(const response_type& packet);
   void finish_translation(const response_type& packet);
 
@@ -184,6 +185,10 @@ public:
   uint32_t last_fill_mlp_cost = 0;
   bool last_fill_is_demand = false;
   bool last_fill_mlp_cost_valid = false; // demand miss into the LLC after warmup: the cost was really measured
+  // The request of the current replacement call (find_victim, replacement_cache_fill, update_replacement_state) is an
+  // instruction fetch: its virtual address lies in the block of its own instruction pointer. Statistics only unless a
+  // replacement module reads it.
+  bool last_access_is_ifetch = false;
 
   // The cost meter runs in the LLC only (set in initialize() from NAME); other caches are unchanged
   bool mlp_cost_active = false;

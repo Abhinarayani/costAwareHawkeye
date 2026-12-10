@@ -60,6 +60,11 @@ struct hawkeye_cost : public champsim::modules::replacement {
   std::vector<long> pending_cost_victim;
   std::vector<long> pending_plain_victim;
 
+  // Instruction fetches (CACHE::last_access_is_ifetch). normal: Hawkeye as is. friendly: a demand fill or hit of an
+  // instruction fetch is inserted/promoted as cache-friendly whatever the predictor says; training is unchanged.
+  enum class ifetch_mode { normal, friendly };
+  ifetch_mode ifetch;
+
   // Statistics cover the measured region only: they are cleared the first time the cache is out of warmup
   bool measuring = false;
 
@@ -82,6 +87,13 @@ struct hawkeye_cost : public champsim::modules::replacement {
   uint64_t cst_plain_cost_sum = 0;  // cost level of the line plain Hawkeye would have evicted
   uint64_t cst_victim_default = 0;  // evicted line had no measured cost
   std::array<uint64_t, hawkeye_params::MAX_RRPV> cst_rrpv_drop{}; // RRPV of plain victim - RRPV of actual victim
+
+  // Per access class, index 0 data, 1 instruction fetch (statistics only): demand (non-write, non-prefetch) tag-check
+  // hits and misses, and the predictor's own answer at fill (before any CAH_IFETCH override)
+  std::array<uint64_t, 2> cls_hits{};
+  std::array<uint64_t, 2> cls_misses{};
+  std::array<uint64_t, 2> cls_fills_friendly{};
+  std::array<uint64_t, 2> cls_fills_averse{};
 
   explicit hawkeye_cost(CACHE* cache);
 

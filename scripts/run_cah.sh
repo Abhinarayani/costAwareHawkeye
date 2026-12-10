@@ -4,6 +4,8 @@
 #   defaults: warmup 50000000, sim 200000000, jobs = number of CPUs, policies lru hawkeye
 # A policy is a binary name (lru, hawkeye, hawkeye_cost, ...) or a cost-aware variant hc<lambda_q>[rand|inv]:
 #   hc2 = hawkeye_cost with CAH_LAMBDA_Q=2 (measured cost), hc2rand = random cost, hc2inv = inverted cost; lambda 0-3.
+#   A trailing "if" adds CAH_IFETCH=friendly (instruction-fetch lines always cache-friendly), e.g. hc0if, hc3if, hc2randif.
+# Memory/machine: flat, ddr (shared machine) or mlpm (MLP paper machine), see scripts/make_configs.py.
 # Output: results/m1/<memory>_w<warmup>_s<sim>/<trace>.<policy>.txt, then the summary (scripts/summarize_cah.py).
 # TRACE_SET=wp runs the 14 ChampSim-WP ARM traces (scripts/wp_traces.sha256, correct path only, --wp-trace) from
 # traces_wp/ into results/wp/<memory>_w<warmup>_s<sim>/. TRACES="a b" limits a run to those traces.
@@ -29,11 +31,13 @@ mkdir -p "$OUT"
 command_for() {
   case "$1" in
     hc*)
-      [[ "$1" =~ ^hc([0-3])(rand|inv)?$ ]] || { echo "bad policy '$1': use hc0..hc3, optionally + rand or inv" >&2; return 1; }
+      [[ "$1" =~ ^hc([0-3])(rand|inv)?(if)?$ ]] || { echo "bad policy '$1': use hc0..hc3, optionally + rand or inv, then optionally + if" >&2; return 1; }
       local mode=measured
       [ "${BASH_REMATCH[2]}" = rand ] && mode=random
       [ "${BASH_REMATCH[2]}" = inv ] && mode=inverted
-      echo "CAH_LAMBDA_Q=${BASH_REMATCH[1]} CAH_COST_MODE=$mode bin/champsim_cah_${MEM}_hawkeye_cost" ;;
+      local ifetch=normal
+      [ "${BASH_REMATCH[3]}" = if ] && ifetch=friendly
+      echo "CAH_LAMBDA_Q=${BASH_REMATCH[1]} CAH_COST_MODE=$mode CAH_IFETCH=$ifetch bin/champsim_cah_${MEM}_hawkeye_cost" ;;
     *) echo "bin/champsim_cah_${MEM}_$1" ;;
   esac
 }
