@@ -1,0 +1,11 @@
+=== 483.xalancbmk-127B
+accesses 877565, PCs 2050, data accesses by PC tier cheap/medium/expensive: 47% / 35% / 18%
+  Belady reference: misses  -25.0%  miss cost  -25.5%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  plain_16k             : misses   -0.0%  miss cost   -0.0%  (vs plain model)
+  weighted              : misses   -0.0%  miss cost   -2.0%  (vs plain model)
+  tiered                : misses   -4.2%  miss cost   -7.1%  (vs plain model)
+  weighted+tiered       : misses   +0.0%  miss cost   -2.0%  (vs plain model)
+  weighted_rand         : misses   -1.0%  miss cost   -0.8%  (vs plain model)
+  weighted+tiered_rand  : misses   -1.0%  miss cost   -0.9%  (vs plain model)
+  weighted+tiered 16k   : misses   -0.0%  miss cost   -2.0%  (vs plain model)

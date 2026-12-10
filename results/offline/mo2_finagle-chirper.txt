@@ -1,0 +1,13 @@
+=== finagle-chirper
+accesses 2463357, PCs 41333, data accesses by PC tier cheap/medium/expensive: 25% / 41% / 34%
+  Belady reference: misses  -52.9%  miss cost  -53.3%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  tiered (cheap->2, exp->6): misses   -1.0%  miss cost   -1.3%  (vs plain model)
+  tiered cheap->2 only  : misses   -1.0%  miss cost   -1.3%  (vs plain model)
+  tiered cheap->1 only  : misses   -0.5%  miss cost   -0.7%  (vs plain model)
+  tiered cheap->3 only  : misses   -1.5%  miss cost   -2.1%  (vs plain model)
+  tiered exp->6 only    : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  tiered cheap->2 only RAND: misses   -0.8%  miss cost   -0.8%  (vs plain model)
+  weighted mild (1,1.5,2): misses   +0.3%  miss cost   +0.3%  (vs plain model)
+  weighted exp-only (1,1,2): misses   +0.1%  miss cost   +0.1%  (vs plain model)
+  16k + cheap->2 only   : misses   -3.0%  miss cost   -3.4%  (vs plain model)

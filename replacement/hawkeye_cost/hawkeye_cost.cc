@@ -81,6 +81,9 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
   if (cost_default > hawkeye_cost_params::MAX_COST)
     throw std::invalid_argument("CAH_COST_DEFAULT must be between 0 and 7");
 
+  if (auto path = env_or("CAH_DUMP", ""); !path.empty())
+    dump = std::make_unique<std::ofstream>(path);
+
   uint64_t shct_size = (num_cores > 1) ? (1ULL << hawkeye_params::SHCT_BITS_MULTICORE) : (1ULL << hawkeye_params::SHCT_BITS_1CORE);
   demand_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
   prefetch_predictor = std::make_unique<HAWKEYE_PC_PREDICTOR>(shct_size, MAX_SHCT);
@@ -255,6 +258,8 @@ void hawkeye_cost::update_replacement_state(uint32_t triggering_cpu, long set, l
   if (type != access_type::WRITE && type != access_type::PREFETCH) {
     auto c = static_cast<std::size_t>(intern_->last_access_is_ifetch);
     ++(hit ? cls_hits : cls_misses).at(c);
+    if (dump && measuring)
+      *dump << "A " << std::hex << (full_addr.to<uint64_t>() >> 6) << " " << ip.to<uint64_t>() << std::dec << " " << int{hit != 0} << " " << c << "\n";
   }
 
   if (!hit) {
@@ -473,6 +478,10 @@ void hawkeye_cost::replacement_cache_fill(uint32_t triggering_cpu, long set, lon
   }
   pending_cost_victim.at(s) = -1;
   pending_plain_victim.at(s) = -1;
+
+  if (dump && measuring && intern_->last_fill_mlp_cost_valid)
+    *dump << "F " << std::hex << (full_addr.to<uint64_t>() >> 6) << " " << ip.to<uint64_t>() << std::dec << " " << intern_->last_fill_mlp_cost << " "
+          << int{intern_->last_access_is_ifetch} << "\n";
 
   bool known = false;
   cost_q.at(s).at(static_cast<std::size_t>(way)) = cost_of_this_fill(known);

@@ -1,0 +1,11 @@
+=== 429.mcf-184B
+accesses 3581623, PCs 92, data accesses by PC tier cheap/medium/expensive: 39% / 29% / 32%
+  Belady reference: misses  -28.6%  miss cost  -39.0%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  plain_16k             : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  weighted              : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  tiered                : misses   -4.9%  miss cost   -6.9%  (vs plain model)
+  weighted+tiered       : misses   -4.9%  miss cost   -6.9%  (vs plain model)
+  weighted_rand         : misses   +0.0%  miss cost   +0.1%  (vs plain model)
+  weighted+tiered_rand  : misses   +0.8%  miss cost   +1.2%  (vs plain model)
+  weighted+tiered 16k   : misses   -4.9%  miss cost   -6.9%  (vs plain model)

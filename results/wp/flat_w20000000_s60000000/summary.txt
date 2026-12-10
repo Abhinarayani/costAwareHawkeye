@@ -1,0 +1,8 @@
+          trace  lru_ipc  hawkeye_ipc  hc2rand_ipc  hc3_ipc  lru_mpki  hawkeye_mpki  hc2rand_mpki  hc3_mpki  lru_llc_miss_lat  hawkeye_ipc_vs_lru_%  hc2rand_ipc_vs_lru_%  hc3_ipc_vs_lru_%  hawkeye_mpki_vs_lru_%  hc2rand_mpki_vs_lru_%  hc3_mpki_vs_lru_%  hc2rand_ipc_vs_hawkeye_%  hc3_ipc_vs_hawkeye_%  hc2rand_mpki_vs_hawkeye_%  hc3_mpki_vs_hawkeye_%  hc2rand_changed_victims_%  hc3_changed_victims_%
+   data-serving   1.2340       1.1070       1.1070   1.1080      0.90          1.52          1.52      1.52             264.0                 -10.3                 -10.3             -10.2                  +68.3                  +68.1              +68.0                     +0.00                 +0.09                      -0.09                  -0.13                       30.0                   35.1
+finagle-chirper   0.6234       0.5322       0.5341   0.5366      3.86          5.65          5.60      5.70             243.9                 -14.6                 -14.3             -13.9                  +46.5                  +45.1              +47.8                     +0.36                 +0.83                      -0.94                  +0.89                       49.8                   53.6
+geomean IPC hawkeye vs lru: -12.5% over 2 traces
+geomean IPC hc2rand vs lru: -12.3% over 2 traces
+geomean IPC hc3 vs lru: -12.1% over 2 traces
+geomean IPC hc2rand vs hawkeye: +0.18% over 2 traces
+geomean IPC hc3 vs hawkeye: +0.46% over 2 traces

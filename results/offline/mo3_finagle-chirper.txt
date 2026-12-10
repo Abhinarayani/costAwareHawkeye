@@ -1,0 +1,9 @@
+=== finagle-chirper
+accesses 2463357, PCs 41333, data accesses by PC tier cheap/medium/expensive: 25% / 41% / 34%
+  Belady reference: misses  -52.9%  miss cost  -53.3%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  COMBO A: 16k+mild+cheap2+exp6: misses   -2.3%  miss cost   -2.7%  (vs plain model)
+  COMBO A RAND tiers    : misses   -2.1%  miss cost   -2.2%  (vs plain model)
+  COMBO B: 16k+mild+cheap3+exp6: misses   -2.6%  miss cost   -3.3%  (vs plain model)
+  COMBO C: 2k+mild+cheap2+exp6: misses   -0.7%  miss cost   -1.1%  (vs plain model)
+  16k only              : misses   -2.1%  miss cost   -2.2%  (vs plain model)

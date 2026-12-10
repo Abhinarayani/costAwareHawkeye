@@ -2,6 +2,7 @@
 #define REPLACEMENT_HAWKEYE_COST_H
 
 #include <array>
+#include <fstream>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -64,6 +65,10 @@ struct hawkeye_cost : public champsim::modules::replacement {
   // instruction fetch is inserted/promoted as cache-friendly whatever the predictor says; training is unchanged.
   enum class ifetch_mode { normal, friendly };
   ifetch_mode ifetch;
+
+  // CAH_DUMP=<file>: measured-region LLC demand stream for offline analysis (statistics only). One text line per
+  // demand tag check "A <block> <pc> <hit> <ifetch>" and per demand fill with a measured cost "F <block> <pc> <cycles> <ifetch>"
+  std::unique_ptr<std::ofstream> dump;
 
   // Statistics cover the measured region only: they are cleared the first time the cache is out of warmup
   bool measuring = false;

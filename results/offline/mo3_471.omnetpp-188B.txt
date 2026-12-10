@@ -1,0 +1,9 @@
+=== 471.omnetpp-188B
+accesses 681071, PCs 1019, data accesses by PC tier cheap/medium/expensive: 35% / 38% / 27%
+  Belady reference: misses  -15.0%  miss cost  -17.2%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  COMBO A: 16k+mild+cheap2+exp6: misses   +0.5%  miss cost   +0.3%  (vs plain model)
+  COMBO A RAND tiers    : misses   +0.1%  miss cost   +0.0%  (vs plain model)
+  COMBO B: 16k+mild+cheap3+exp6: misses   +1.1%  miss cost   +0.8%  (vs plain model)
+  COMBO C: 2k+mild+cheap2+exp6: misses   +0.5%  miss cost   +0.4%  (vs plain model)
+  16k only              : misses   -0.0%  miss cost   -0.0%  (vs plain model)

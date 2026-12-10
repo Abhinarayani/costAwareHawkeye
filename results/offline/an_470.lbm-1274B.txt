@@ -1,0 +1,17 @@
+=== 470.lbm-1274B
+misses with cost 690833, mean cost 69.9 cycles, accesses 868516
+  predict by same line's last cost : MAE   32.2  <50cyc  80.9%  n=228629   (coverage 33%)
+  predict by PC running average    : MAE   34.4  <50cyc  79.2%  n=690782   (coverage 100%)
+  predict by global average        : MAE   35.0  <50cyc  87.8%  n=690832
+  same misses, both available      : line MAE   32.2  <50cyc  80.9%  n=228621 | pc MAE   22.7  <50cyc  88.1%  n=228621
+  PCs 51; top 10 PCs 81% of miss cost, top 1% (1) 15%; ifetch share 0%
+  share of miss cost in near-isolated misses (>= 0.8 L_iso): 23%
+  accesses with their own measured cost: 80%
+  offline lru                       : misses   +0.0% vs LRU, +41.9% vs Belady | miss cost vs Belady: PC-avg view +35.5%, actual view +35.4%
+  offline belady                    : misses  -29.5% vs LRU,  +0.0% vs Belady | miss cost vs Belady: PC-avg view  +0.0%, actual view  +0.0%
+  offline costgreedy[pc,a=0.5]      : misses  -29.4% vs LRU,  +0.1% vs Belady | miss cost vs Belady: PC-avg view  -0.5%, actual view  -0.5%
+  offline costgreedy[pc,a=1.0]      : misses  -29.4% vs LRU,  +0.2% vs Belady | miss cost vs Belady: PC-avg view  -0.7%, actual view  -0.6%
+  offline costgreedy[pc,a=2.0]      : misses  -29.3% vs LRU,  +0.3% vs Belady | miss cost vs Belady: PC-avg view  -0.8%, actual view  -0.7%
+  offline costgreedy[actual,a=0.5]  : misses  -29.3% vs LRU,  +0.3% vs Belady | miss cost vs Belady: PC-avg view  -0.0%, actual view  -4.2%
+  offline costgreedy[actual,a=1.0]  : misses  -29.0% vs LRU,  +0.7% vs Belady | miss cost vs Belady: PC-avg view  +0.2%, actual view  -4.7%
+  offline costgreedy[actual,a=2.0]  : misses  -28.6% vs LRU,  +1.3% vs Belady | miss cost vs Belady: PC-avg view  +0.6%, actual view  -4.9%

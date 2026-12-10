@@ -1,0 +1,9 @@
+=== 483.xalancbmk-127B
+accesses 877565, PCs 2050, data accesses by PC tier cheap/medium/expensive: 47% / 35% / 18%
+  Belady reference: misses  -25.0%  miss cost  -25.5%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  COMBO A: 16k+mild+cheap2+exp6: misses   -5.4%  miss cost   -9.7%  (vs plain model)
+  COMBO A RAND tiers    : misses   -6.4%  miss cost   -7.0%  (vs plain model)
+  COMBO B: 16k+mild+cheap3+exp6: misses   -5.4%  miss cost   -9.7%  (vs plain model)
+  COMBO C: 2k+mild+cheap2+exp6: misses   -5.3%  miss cost   -9.7%  (vs plain model)
+  16k only              : misses   -0.0%  miss cost   -0.0%  (vs plain model)

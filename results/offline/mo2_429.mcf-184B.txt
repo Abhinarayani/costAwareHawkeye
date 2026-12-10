@@ -1,0 +1,13 @@
+=== 429.mcf-184B
+accesses 3581623, PCs 92, data accesses by PC tier cheap/medium/expensive: 39% / 29% / 32%
+  Belady reference: misses  -28.6%  miss cost  -39.0%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  tiered (cheap->2, exp->6): misses   -4.9%  miss cost   -6.9%  (vs plain model)
+  tiered cheap->2 only  : misses   -4.9%  miss cost   -6.9%  (vs plain model)
+  tiered cheap->1 only  : misses   -2.5%  miss cost   -3.5%  (vs plain model)
+  tiered cheap->3 only  : misses   -7.7%  miss cost  -10.7%  (vs plain model)
+  tiered exp->6 only    : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  tiered cheap->2 only RAND: misses   +0.8%  miss cost   +1.1%  (vs plain model)
+  weighted mild (1,1.5,2): misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  weighted exp-only (1,1,2): misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  16k + cheap->2 only   : misses   -4.9%  miss cost   -6.9%  (vs plain model)

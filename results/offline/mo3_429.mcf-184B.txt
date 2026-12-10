@@ -1,0 +1,9 @@
+=== 429.mcf-184B
+accesses 3581623, PCs 92, data accesses by PC tier cheap/medium/expensive: 39% / 29% / 32%
+  Belady reference: misses  -28.6%  miss cost  -39.0%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  COMBO A: 16k+mild+cheap2+exp6: misses   -4.9%  miss cost   -6.9%  (vs plain model)
+  COMBO A RAND tiers    : misses   +0.8%  miss cost   +1.2%  (vs plain model)
+  COMBO B: 16k+mild+cheap3+exp6: misses   -7.7%  miss cost  -10.7%  (vs plain model)
+  COMBO C: 2k+mild+cheap2+exp6: misses   -4.9%  miss cost   -6.9%  (vs plain model)
+  16k only              : misses   +0.0%  miss cost   +0.0%  (vs plain model)

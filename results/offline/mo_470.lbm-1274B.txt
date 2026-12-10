@@ -1,0 +1,11 @@
+=== 470.lbm-1274B
+accesses 868516, PCs 56, data accesses by PC tier cheap/medium/expensive: 100% / 0% / 0%
+  Belady reference: misses  -29.5%  miss cost  -26.2%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  plain_16k             : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  weighted              : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  tiered                : misses   -0.1%  miss cost   -0.1%  (vs plain model)
+  weighted+tiered       : misses   -0.1%  miss cost   -0.1%  (vs plain model)
+  weighted_rand         : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  weighted+tiered_rand  : misses   -0.1%  miss cost   -0.1%  (vs plain model)
+  weighted+tiered 16k   : misses   -0.1%  miss cost   -0.1%  (vs plain model)

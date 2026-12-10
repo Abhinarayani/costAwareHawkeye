@@ -1,0 +1,11 @@
+=== 482.sphinx3-234B
+accesses 377879, PCs 744, data accesses by PC tier cheap/medium/expensive: 9% / 84% / 7%
+  Belady reference: misses  -17.1%  miss cost  -17.5%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  plain_16k             : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  weighted              : misses   +4.9%  miss cost   +5.6%  (vs plain model)
+  tiered                : misses   -1.3%  miss cost   -1.9%  (vs plain model)
+  weighted+tiered       : misses   +4.9%  miss cost   +5.6%  (vs plain model)
+  weighted_rand         : misses   +4.6%  miss cost   +5.1%  (vs plain model)
+  weighted+tiered_rand  : misses   +4.6%  miss cost   +5.1%  (vs plain model)
+  weighted+tiered 16k   : misses   +4.9%  miss cost   +5.6%  (vs plain model)

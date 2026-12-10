@@ -1,0 +1,9 @@
+=== data-serving
+accesses 1539484, PCs 20419, data accesses by PC tier cheap/medium/expensive: 11% / 65% / 24%
+  Belady reference: misses  -60.8%  miss cost  -62.8%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  COMBO A: 16k+mild+cheap2+exp6: misses   -7.5%  miss cost   -8.2%  (vs plain model)
+  COMBO A RAND tiers    : misses   -4.4%  miss cost   -4.6%  (vs plain model)
+  COMBO B: 16k+mild+cheap3+exp6: misses   -9.9%  miss cost  -10.7%  (vs plain model)
+  COMBO C: 2k+mild+cheap2+exp6: misses   -5.4%  miss cost   -5.8%  (vs plain model)
+  16k only              : misses   -2.5%  miss cost   -2.7%  (vs plain model)

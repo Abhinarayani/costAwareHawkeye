@@ -1,0 +1,11 @@
+=== finagle-chirper
+accesses 2463357, PCs 41333, data accesses by PC tier cheap/medium/expensive: 25% / 41% / 34%
+  Belady reference: misses  -52.9%  miss cost  -53.3%  (vs plain model)
+  plain (2K)            : misses   +0.0%  miss cost   +0.0%  (vs plain model)
+  plain_16k             : misses   -2.1%  miss cost   -2.2%  (vs plain model)
+  weighted              : misses   +0.3%  miss cost   +0.3%  (vs plain model)
+  tiered                : misses   -1.0%  miss cost   -1.3%  (vs plain model)
+  weighted+tiered       : misses   -0.7%  miss cost   -1.1%  (vs plain model)
+  weighted_rand         : misses   +0.5%  miss cost   +0.5%  (vs plain model)
+  weighted+tiered_rand  : misses   -0.3%  miss cost   -0.3%  (vs plain model)
+  weighted+tiered 16k   : misses   -1.9%  miss cost   -2.3%  (vs plain model)
