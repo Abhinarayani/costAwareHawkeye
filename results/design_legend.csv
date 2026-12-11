@@ -1,0 +1,71 @@
+variant,design_family,description,settings
+lru,Baseline,LRU replacement,replacement lru
+hawkeye,Baseline,"Plain Hawkeye (CRC-2 version, team port with M0 bug fixes)",replacement hawkeye
+hawkeye_cost,Design 1 module,hawkeye_cost with all switches off = plain Hawkeye,"replacement hawkeye_cost, defaults"
+hc0,Design 1: M3 (cost-aware branch),M3 with lambda 0 = plain Hawkeye (identity check),CAH_LAMBDA_Q=0
+hc1,Design 1: M3 (cost-aware branch),"M3 eviction tie-break: when every line is 'keep', evict max 4*level - 1*line cost",CAH_LAMBDA_Q=1
+hc2,Design 1: M3 (cost-aware branch),M3 eviction tie-break with lambda 2,CAH_LAMBDA_Q=2
+hc3,Design 1: M3 (cost-aware branch),M3 eviction tie-break with lambda 3 (the M3 design point),CAH_LAMBDA_Q=3
+hc2rand,Design 1: M3 control,M3 lambda 2 with random line costs (control),CAH_LAMBDA_Q=2 CAH_COST_MODE=random
+hc2inv,Design 1: M3 control,M3 lambda 2 with inverted line costs (control),CAH_LAMBDA_Q=2 CAH_COST_MODE=inverted
+m3,Design 1: M3 (cost-aware branch),"M3 (lambda 3 eviction tie-break), Hawkeye 2K predictor, no code fix",CAH_LAMBDA_Q=3 CAH_IFETCH=normal
+m3s16,Design 1 + 16K table,"M3 (lambda 3 tie-break) with a 16K-entry predictor, no code fix",CAH_LAMBDA_Q=3 CAH_IFETCH=normal CAH_SHCT_BITS=14
+hc0if,Code fix trial,Hawkeye + code fix (instruction-fetch lines always 'keep'),CAH_LAMBDA_Q=0 CAH_IFETCH=friendly
+hc3if,Code fix trial,M3 lambda 3 + code fix (instruction-fetch lines always 'keep'),CAH_LAMBDA_Q=3 CAH_IFETCH=friendly
+hc2if,Code fix trial,M3 lambda 2 + code fix (instruction-fetch lines always 'keep'),CAH_LAMBDA_Q=2 CAH_IFETCH=friendly
+hc2randif,Code fix trial control,"M3 lambda 2 + code fix, random line costs",CAH_LAMBDA_Q=2 CAH_IFETCH=friendly CAH_COST_MODE=random
+hc2randif1,Code fix trial control,"M3 lambda 2 + code fix, random costs, seed 1",... CAH_COST_MODE=random CAH_SEED=1
+hc2randif2,Code fix trial control,"M3 lambda 2 + code fix, random costs, seed 2",... CAH_COST_MODE=random CAH_SEED=2
+hc2randif3,Code fix trial control,"M3 lambda 2 + code fix, random costs, seed 3",... CAH_COST_MODE=random CAH_SEED=3
+base,Base,"Hawkeye + code fix (instruction-fetch lines always 'keep'), no cost (the base the cost designs build on)",CAH_IFETCH=friendly
+s16,Table size,Base + 16K-entry predictor (no cost),base + CAH_SHCT_BITS=14
+s16v,Table size + code valve,Base + 16K predictor + code safety valve (kept code starts at level 2); no cost anywhere,base + CAH_SHCT_BITS=14 CAH_IFETCH_RRPV=2
+cheap3,Cost at insertion (2K),"Base + cheap 'keep' data starts at level 3 (cost at insertion), Hawkeye 2K predictor",base + CAH_CHEAP_RRPV=3
+exp6,Design v1 piece (dropped),Base + expensive near-threshold 'don't keep' data starts at level 6,base + CAH_EXP_RRPV=6
+wmild,Design v1 piece (dropped),Base + cost-weighted training (OPT-hit step 1 / 1.5 / 2 by cost tier),"base + CAH_TRAIN_W=1,1.5,2"
+full,Design v1 (all pieces),Base + 16K + cheap3 + exp6 + weighted training,"base + CAH_SHCT_BITS=14 CAH_CHEAP_RRPV=3 CAH_EXP_RRPV=6 CAH_TRAIN_W=1,1.5,2"
+fullrand,Design v1 control,Design v1 with random cost tiers,full + CAH_COST_MODE=random
+fullinv,Design v1 control,Design v1 with inverted cost tiers,full + CAH_COST_MODE=inverted
+fullfix,Design v1 + side-effect fixes,"Design v1, no tiered insertion in sampled sets, detraining weighted like training",full + CAH_TIER_SAMPLED=0 CAH_DETRAIN_W=1
+wmildfix,Design v1 piece + fix,Weighted training with detraining weighted the same way,"base + CAH_TRAIN_W=1,1.5,2 CAH_DETRAIN_W=1"
+lean,Design 2: Lean,Base + 16K predictor + cheap 'keep' data starts at level 3 (cost at insertion),base + CAH_SHCT_BITS=14 CAH_CHEAP_RRPV=3
+leanr,Design 2 control,"Lean with demoted data chosen at random (same share), no cost information",lean + CAH_CHEAP_SELECT=random
+leanc2,Design 2 tuning,Lean with cheap data at level 2,lean + CAH_CHEAP_RRPV=2
+leanc4,Design 2 tuning,Lean with cheap data at level 4,lean + CAH_CHEAP_RRPV=4
+leanf3,Design 2 tuning,Lean with 'cheap' = below 0.3 x isolated-miss cost,lean + CAH_CHEAP_FRAC=0.3
+leanf4,Design 2 tuning,Lean with 'cheap' = below 0.4 x isolated-miss cost,lean + CAH_CHEAP_FRAC=0.4
+leannosamp,Design 2 + side-effect fix,Lean without tiered insertion in Hawkeye's 32 sampled sets,lean + CAH_TIER_SAMPLED=0
+leanc2r,Design 2 tuning control,leanc2 with random demotion,leanc2 + CAH_CHEAP_SELECT=random
+leanc4r,Design 2 tuning control,leanc4 with random demotion,leanc4 + CAH_CHEAP_SELECT=random
+leanf3r,Design 2 tuning control,leanf3 with random demotion,leanf3 + CAH_CHEAP_SELECT=random
+leanf4r,Design 2 tuning control,leanf4 with random demotion,leanf4 + CAH_CHEAP_SELECT=random
+leannosampr,Design 2 control,leannosamp with random demotion,leannosamp + CAH_CHEAP_SELECT=random
+e1,Design 3 piece E1,Lean + code fills also take the cost path (cheap code demoted),lean + CAH_TIER_IFETCH=1
+e1r,Design 3 piece control,E1 with random demotion,e1 + CAH_CHEAP_SELECT=random
+e2,Design 3 piece E2 (M3 rule),Lean + M3 eviction tie-break lambda 3 (only all-'keep' sets),lean + CAH_LAMBDA_Q=3
+e2r,Design 3 piece control,E2 with random costs,e2 + CAH_COST_MODE=random
+e2all,Design 3 piece E2,Lean + cost eviction over every line: evict max 4*level - 3*cost (LIN-like),lean + CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1
+e2allr,Design 3 piece control,E2all with random costs,e2all + CAH_COST_MODE=random
+e3,Design 3 piece E3,Lean + code safety valve: kept code starts at level 2,lean + CAH_IFETCH_RRPV=2
+e123,Design 3: e123,"Lean + E1 (code in cost path) + E2 (cost eviction over every line, lambda 3) + E3 (code safety valve)",lean + CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2
+e123r,Design 3 control,"e123 with random costs (same policy, no cost information)",e123 + CAH_COST_MODE=random
+e123k2,"Design 3, 2K table",e123 with Hawkeye's 2K predictor instead of 16K,e123 without CAH_SHCT_BITS=14
+e123ni,Design 3 without cost at insertion,"Base + 16K + cost eviction over every line + code safety valve; no cheap-data demotion, code not in cost path",base + CAH_SHCT_BITS=14 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2
+e123d,Design 4: e123 + dueling guard,"e123; leader sets duel Hawkeye's eviction against the cost eviction by measured miss cost, other sets follow the winner",e123 + CAH_DUEL=1
+e123nid,Design 4 variant,e123ni + dueling guard (no cost at insertion),e123ni + CAH_DUEL=1
+mlplru,MLP module check,mlp_aware module in LRU mode (identity check),MLP_POLICY=lru
+sbar,Baseline: MLP-aware SBAR,SBAR (Qureshi ISCA'06): leader sets choose between LIN (cost-aware) and LRU,MLP_POLICY=sbar
+lin,Baseline: MLP-aware LIN,LIN (Qureshi ISCA'06): evict min of recency + lambda*cost,MLP_POLICY=lin
+lin0,MLP check,LIN with lambda 0 = LRU (identity check),MLP_POLICY=lin MLP_LAMBDA=0
+lin_l0,MLP check,LIN with lambda 0 = LRU (identity check),MLP_POLICY=lin MLP_LAMBDA=0
+cp,CWP reproduction,"Stock ChampSim-WP, correct path only",no --wrong_path
+wp,CWP reproduction,Stock ChampSim-WP with wrong-path execution,--wrong_path
+stock,WP verification,"Unmodified ChampSim-WP (no MLP code), identity reference",stock champsim-wp
+stock_wp,WP smoke test,"Unmodified ChampSim-WP, wrong path on","stock, --wrong_path"
+stock_nowp,WP smoke test,"Unmodified ChampSim-WP, wrong path off",stock
+predict,WP verification,"Synthetic branch trace, branches predicted correctly",synthetic
+mispredict,WP verification,Synthetic branch trace with mispredicted branches,synthetic
+tiny_lru,MLP smoke test,"Tiny trace, LRU",MLP_POLICY=lru
+always,WP verification,Wrong-path load test trace; wrong-path misses always counted in the MLP cost,MLP_WP_COST=always
+never,WP verification,Wrong-path load test trace; wrong-path misses never counted in the MLP cost,MLP_WP_COST=never
+squash,WP verification,"Wrong-path load test trace; wrong-path misses counted until squashed (paper rule, final choice)",MLP_WP_COST=squash
