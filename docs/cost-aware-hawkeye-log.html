@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cost-Aware Hawkeye Log</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,650&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column (~70ch) for the narrative; tables and the chart may run wider in their own scroll boxes. */
+:root {
+  --bg: #f6f7f8;
+  --surface: #ffffff;
+  --ink: #18212b;
+  --muted: #5a6673;
+  --line: #d9dee3;
+  --accent: #0b6e69;      /* teal: our designs */
+  --accent-soft: #dcefed;
+  --sbar: #a35d00;        /* amber: MLP-aware SBAR */
+  --lean: #6b7a8a;        /* slate: Lean */
+  --good: #1d7a3a;
+  --bad: #b3261e;
+  --pending: #8a8f96;
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11161b; --surface: #182029; --ink: #e6ebef; --muted: #9aa6b2; --line: #2b3640;
+    --accent: #4fc2b9; --accent-soft: #163a38; --sbar: #e2a24b; --lean: #9aabbd;
+    --good: #5fc07c; --bad: #f07a70; --pending: #7d858e; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #11161b; --surface: #182029; --ink: #e6ebef; --muted: #9aa6b2; --line: #2b3640;
+  --accent: #4fc2b9; --accent-soft: #163a38; --sbar: #e2a24b; --lean: #9aabbd;
+  --good: #5fc07c; --bad: #f07a70; --pending: #7d858e; color-scheme: dark;
+}
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.6; }
+.wrap { max-width: 980px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 80px; }
+.prose { max-width: 70ch; }
+h1, h2, h3 { font-family: var(--font-display); line-height: 1.2; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 2.9rem); font-weight: 650; letter-spacing: -0.01em; }
+h2 { font-size: 1.65rem; font-weight: 650; margin-top: 3.2rem; padding-top: 1.4rem; border-top: 1px solid var(--line); }
+h3 { font-size: 1.2rem; font-weight: 650; margin-top: 2rem; }
+p { margin: 0.8rem 0; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: 1.15rem; color: var(--muted); max-width: 62ch; margin-top: 1rem; }
+code, .mono { font-family: var(--font-mono); font-size: 0.86em; }
+code { background: var(--accent-soft); padding: 0.05em 0.35em; border-radius: 4px; }
+a { color: var(--accent); }
+ul { padding-left: 1.2rem; margin: 0.6rem 0; }
+li { margin: 0.25rem 0; }
+
+/* status strip */
+.status { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin-top: 1.8rem; }
+.status div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; min-width: 0; }
+.status b { display: block; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.status span { font-size: 0.98rem; }
+
+/* timeline: real sequence, so numbered */
+.timeline { list-style: none; padding: 0; margin: 1.4rem 0 0; display: grid; gap: 0; }
+.timeline li { display: grid; grid-template-columns: 110px 1fr; gap: 16px; padding: 12px 0; border-bottom: 1px dashed var(--line); margin: 0; }
+.timeline .when { font-family: var(--font-mono); font-size: 0.82rem; color: var(--muted); padding-top: 3px; }
+.timeline .what { min-width: 0; }
+.timeline .what strong { color: var(--ink); }
+.tag { display: inline-block; font-family: var(--font-mono); font-size: 0.72rem; padding: 1px 7px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); margin-left: 6px; vertical-align: 2px; }
+.tag.now { border-color: var(--accent); color: var(--accent); }
+
+/* RRPV strip: protection levels 0..7 */
+.rrpv { display: inline-grid; grid-template-columns: repeat(8, 1.35rem); gap: 2px; vertical-align: middle; margin: 0 4px; }
+.rrpv i { font-style: normal; font-family: var(--font-mono); font-size: 0.68rem; text-align: center; border: 1px solid var(--line); border-radius: 3px; color: var(--muted); line-height: 1.3rem; }
+.rrpv i.on { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+
+/* tables */
+.tbl { overflow-x: auto; margin: 1rem 0; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+th { font-family: var(--font-mono); font-size: 0.74rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); font-weight: 600; background: var(--bg); }
+td { font-variant-numeric: tabular-nums; }
+tr:last-child td { border-bottom: 0; }
+tr.geo td { font-weight: 700; background: var(--accent-soft); }
+td.pos { color: var(--good); }
+td.neg { color: var(--bad); }
+td.pend { color: var(--pending); font-style: italic; }
+td.best { font-weight: 700; }
+td.txt, th.txt { text-align: left; white-space: normal; min-width: 14ch; }
+.note { font-size: 0.88rem; color: var(--muted); }
+
+/* design cards: three designs side by side */
+.designs { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 1.2rem; }
+.design { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.design.current { border-color: var(--accent); }
+.design h3 { margin-top: 0.2rem; }
+.design .verdict { font-size: 0.92rem; color: var(--muted); margin-top: 0.6rem; }
+.design ul { font-size: 0.95rem; }
+
+/* chart */
+.chart { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin: 1rem 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+
+.callout { border-left: 3px solid var(--accent); padding: 4px 0 4px 14px; margin: 1.2rem 0; }
+.callout.warn { border-left-color: var(--bad); }
+footer { margin-top: 4rem; font-size: 0.85rem; color: var(--muted); }
+@media (max-width: 560px) {
+  body { font-size: 16px; }
+  .timeline li { grid-template-columns: 1fr; gap: 2px; }
+}
+
+/* architecture section */
+.matrix td, .matrix th { white-space: normal; text-align: left; vertical-align: top; min-width: 12ch; }
+.matrix td.cost { background: var(--accent-soft); }
+.matrix td.same { color: var(--muted); }
+.flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 1rem 0; }
+.flow div { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 0.9rem; min-width: 0; }
+.flow div b { display: block; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+.flow div.cost { border-color: var(--accent); background: var(--accent-soft); }
+.formula { font-family: var(--font-mono); font-size: 0.95rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 0.8rem 0; overflow-x: auto; white-space: pre; }
+.archblock { margin-top: 2.4rem; }
+.archblock > h3 { margin-top: 0; }
+.kv { display: grid; grid-template-columns: minmax(140px, 220px) 1fr; gap: 6px 16px; font-size: 0.95rem; margin: 0.8rem 0; }
+.kv dt { color: var(--muted); font-weight: 600; }
+.kv dd { margin: 0; min-width: 0; }
+@media (max-width: 560px) { .kv { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">ECE752 · Criticality-aware cache replacement · branch <span class="mono">wp-traces</span></div>
+    <h1>Cost-Aware Hawkeye: how the design evolved</h1>
+    <p class="lede">From the team's first cost-aware Hawkeye on the <span class="mono">cost-aware</span> branch to the current design, with every intermediate version, its results, where the work stands and what runs next.</p>
+    <div class="status">
+      <div><b>Finished</b><span>e123 at full length on all 26 programs (52 runs) and the s16 sweep (14 runs), no failures</span></div>
+      <div><b>Finished</b><span>Dueling guard (design 4) short tests: winners kept, some losses remain</span></div>
+      <div><b>Running now</b><span>e123 without cost at insertion (e123ni), 26 full-length runs, until about midnight</span></div>
+      <div><b>Status as of</b><span>Dec 10, 20:20 CST</span></div>
+    </div>
+  </header>
+
+  <section class="prose">
+    <h2>The problem</h2>
+    <p>The last-level cache (LLC) keeps deciding which line to throw out. <strong>Hawkeye</strong> learns to copy <strong>Belady's optimal policy</strong>, which minimizes the <em>number</em> of misses. Misses do not cost the same, though. A miss that overlaps with other misses (high memory-level parallelism) barely slows the processor. A miss that happens alone stalls it for 200–450 cycles.</p>
+    <p>The project's goal is a Hawkeye that minimizes <strong>stall cycles</strong> instead of miss count: keep the lines whose misses are expensive, let cheap ones go first. The cost of each miss comes from the MLP-based cost of Qureshi et al. (ISCA 2006): each cycle, every outstanding miss is charged 1/N, where N is the number of misses in flight.</p>
+    <h3>How plain Hawkeye decides</h3>
+    <ul>
+      <li><strong>Learn:</strong> in 32 sample sets, OPTgen works out what Belady would have done. The instruction (PC) that brought a line in gets +1 if Belady would have kept it, −1 if not.</li>
+      <li><strong>Predict:</strong> a high score means "keep", a low score "don't keep".</li>
+      <li><strong>Insert:</strong> each line gets a protection level 0–7 (RRPV). "Keep" lines start at 0 <span class="rrpv" aria-label="level 0"><i class="on">0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i></span>, "don't keep" lines at 7 <span class="rrpv" aria-label="level 7"><i>0</i><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i><i>6</i><i class="on">7</i></span>.</li>
+      <li><strong>Evict:</strong> a level-7 line if there is one, otherwise the oldest line.</li>
+    </ul>
+    <h3>How results are reported</h3>
+    <ul>
+      <li>All numbers are IPC change versus <strong>plain Hawkeye</strong>, in percent, unless a table says otherwise. (The repository summaries <span class="mono">results/m4/SUMMARY.md</span> and <span class="mono">cost_summary.md</span> report changes versus Hawkeye + code fix instead, so their numbers differ.)</li>
+      <li><strong>SPEC CPU2006</strong> (12 programs) runs on the M1 machine: 4-wide core, 2 MB LLC, flat 200-cycle memory, 50M warmup + 200M measured instructions.</li>
+      <li><strong>Server programs</strong> (14 ARM traces from the "Correct Wrong Path" paper, correct path only) run on the MLP paper's machine: no L2, 1 MB LLC, ~444-cycle memory, 20M + 60M instructions.</li>
+      <li><strong>Random-cost twin:</strong> every cost design is also run with the cost replaced by random numbers. The difference between the two is the part of the gain that comes from cost information, not just from changing the policy.</li>
+      <li><strong>SBAR</strong> is MLP-aware replacement (Qureshi et al.), ported into the same simulator as the external cost-aware baseline.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Timeline</h2>
+    <ol class="timeline">
+      <li><span class="when">Dec 5–8</span><span class="what"><strong>M0–M2 on <span class="mono">cost-aware</span>:</strong> Hawkeye (competition version) ported to ChampSim and four porting bugs fixed; one shared machine for all policies; the MLP cost meter moved into the LLC.</span></li>
+      <li><span class="when">Dec 8–9</span><span class="what"><strong>M3 (design 1):</strong> cost as a tie-breaker at eviction. Full SPEC sweep: +0.30 %.</span></li>
+      <li><span class="when">Dec 9</span><span class="what"><strong>Server traces added</strong> to the team repo (new branch <span class="mono">wp-traces</span>). Found that Hawkeye throws away program code on servers; added the code fix and the MLP paper's machine.</span></li>
+      <li><span class="when">Dec 9</span><span class="what"><strong>Offline analysis:</strong> cost predictability, a cost-weighted oracle bound, literature check (CARE, CSOPT, Garibaldi).</span></li>
+      <li><span class="when">Dec 9</span><span class="what"><strong>Design v1</strong> built and ablated: per-PC cost table, tiered insertion, weighted learning, 16K table. Two pieces worked, two did not.</span></li>
+      <li><span class="when">Dec 10, night</span><span class="what"><strong>Lean (design 2)</strong> plus the random baseline and SBAR, 230 runs including all 26 programs at full length. Servers +9.1 %, but cost itself only +0.2.</span></li>
+      <li><span class="when">Dec 10, morning</span><span class="what"><strong>Analysis of SBAR's wins:</strong> same number of misses but 15–33 % cheaper ones. Our design kept code outside the cost path and used cost too weakly.</span></li>
+      <li><span class="when">Dec 10, midday</span><span class="what"><strong>e123 (design 3)</strong> validated in short runs: +4 % to +74 % on servers, cost-driven, matches or beats SBAR.</span></li>
+      <li><span class="when">Dec 10, 14:27</span><span class="what"><strong>Full-length e123 runs</strong> started. Early results showed losses on streaming SPEC programs, so design 4 (dueling guard) was built in parallel.</span></li>
+      <li><span class="when">Dec 10, 17:36</span><span class="what"><strong>Guard short tests done:</strong> winners kept, libquantum fixed, lbm, soplex and omnetpp still lose. Showed that e123's big server wins come mostly from its insertion changes.</span></li>
+      <li><span class="when">Dec 10, 18:12</span><span class="what"><strong>e123 full length done:</strong> servers +19.6 % geomean (SBAR +15.6 %), SPEC −0.6 %.</span></li>
+      <li><span class="when">Dec 10, 19:30</span><span class="what"><strong>s16 sweep done:</strong> the bigger table alone is worth +2.6 points on servers.</span></li>
+      <li><span class="when">Dec 10, 19:31</span><span class="what"><strong>e123ni sweep</strong> (e123 without cost at insertion) started <span class="tag now">running</span>.</span></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>The three designs</h2>
+    <div class="designs">
+      <article class="design">
+        <div class="eyebrow">Design 1 · branch cost-aware</div>
+        <h3>M3: cost breaks ties</h3>
+        <ul>
+          <li>Hawkeye unchanged for learning and insertion.</li>
+          <li>At eviction, only when every line is "keep": evict the highest <code>4·level − λ·cost</code> (λ = 3), using each line's last miss cost.</li>
+          <li>Cost decided about 10 % of evictions.</li>
+        </ul>
+        <p class="verdict">Safe, never loses, but cost almost never gets a say. SPEC +0.30 %.</p>
+      </article>
+      <article class="design">
+        <div class="eyebrow">Design 2 · wp-traces</div>
+        <h3>Lean: Hawkeye fixed, gentle cost</h3>
+        <ul>
+          <li><strong>Code fix:</strong> program code lines are always "keep".</li>
+          <li><strong>16K score table</strong> instead of 2K.</li>
+          <li><strong>Cheap data demoted:</strong> "keep" data from instructions with cheap misses starts at level 3 <span class="rrpv" aria-label="level 3"><i>0</i><i>1</i><i>2</i><i class="on">3</i><i>4</i><i>5</i><i>6</i><i>7</i></span>.</li>
+        </ul>
+        <p class="verdict">Servers +9.1 %, SPEC +0.4 %, but only +0.2 of it comes from cost.</p>
+      </article>
+      <article class="design current">
+        <div class="eyebrow">Design 3 · wp-traces · current</div>
+        <h3>e123: cost decides evictions</h3>
+        <ul>
+          <li>Everything in Lean, plus:</li>
+          <li><strong>E1:</strong> code also goes through the cost path.</li>
+          <li><strong>E2:</strong> every line scored <code>4·level − 3·cost</code> at eviction, "don't keep" lines included (LIN-like).</li>
+          <li><strong>E3:</strong> "keep" code starts at level 2 <span class="rrpv" aria-label="level 2"><i>0</i><i>1</i><i class="on">2</i><i>3</i><i>4</i><i>5</i><i>6</i><i>7</i></span> so oversized code can age out.</li>
+          <li>Hawkeye's 32 sample sets keep plain Hawkeye, so learning is undisturbed.</li>
+        </ul>
+        <p class="verdict">Servers +19.6 % (beats SBAR's +15.6 %), SPEC −0.6 %: big cost-driven wins, losses on streaming SPEC programs.</p>
+      </article>
+    </div>
+  </section>
+
+
+  <section id="architecture">
+    <h2>Architecture in detail</h2>
+    <p class="prose">This section describes each design as implemented in <span class="mono">replacement/hawkeye_cost/</span> on branch <span class="mono">wp-traces</span>. Every design is the same module with different switches; with every switch off it is plain Hawkeye, cycle for cycle. Hardware sizes are estimates for a 2 MB, 16-way LLC (32,768 lines); the MLP machine's 1 MB LLC has half as many lines.</p>
+
+    <div class="archblock">
+      <h3>Shared building blocks</h3>
+      <dl class="kv">
+        <dt>MLP cost meter</dt><dd>Each LLC miss-status (MSHR) entry carries a cost accumulator. Every cycle, each outstanding demand miss (load, store-for-ownership, page walk) adds 1/N, where N is the number of demand misses outstanding. When the line is filled, the accumulated cycles are the miss's cost. Measured only in the LLC and only after warmup (during warmup memory answers instantly). Code: <span class="mono">CACHE::update_mlp_cost</span> in <span class="mono">src/cache.cc</span>.</dd>
+        <dt>Cost level (0–7)</dt><dd><code>level = min(7, floor(8 · cycles / L_iso))</code>, with L_iso, the cost of an isolated miss, = 220 cycles on the M1 machine and 444 on the MLP machine. An isolated miss is level 7; a miss overlapped with 7 others is about level 1.</dd>
+        <dt>Code-fetch flag</dt><dd>A request is a code fetch when its virtual address lies in the 64-byte block of its own instruction address. Computed per request, no storage. Code: <span class="mono">CACHE::is_ifetch</span>.</dd>
+        <dt>Hawkeye sampler</dt><dd>2,800 entries, 8-way, LRU; records each sampled line's last PC and timestamp. Only the 32 sampled sets (sets whose low 6 index bits equal the high 6) feed it.</dd>
+        <dt>OPTgen</dt><dd>Per sampled set, an occupancy vector of 128 time steps (8× the set). For each reuse it answers "would Belady have kept this line?", using a capacity of 16 − 2 ways.</dd>
+        <dt>Predictor</dt><dd>Saturating counters indexed by a hash of the PC (CRC), separate tables for demand and prefetch. Plain Hawkeye: 2,048 entries, 0–31, "keep" when ≥ 16. Our copy counts in half steps (0–62, threshold 32) so training steps can be 1.5; with whole steps it is identical to Hawkeye.</dd>
+        <dt>Per-line state</dt><dd>3-bit protection level (RRPV); last PC (for detraining in sampled sets); M3 and e123 also keep a 3-bit cost level per line.</dd>
+      </dl>
+    </div>
+
+    <div class="archblock">
+      <h3>Where each design uses cost</h3>
+      <p class="note">Shaded cells are where cost (or the code fix) changes Hawkeye's behaviour.</p>
+      <div class="tbl"><table class="matrix">
+        <thead><tr><th>Stage</th><th>Plain Hawkeye</th><th>M3</th><th>Lean</th><th>e123</th><th>e123 + guard</th></tr></thead>
+        <tbody>
+          <tr><td>Learning (sampled sets)</td><td>OPT hit +1, OPT miss −1</td><td class="same">same</td><td class="same">same</td><td class="same">same</td><td class="same">same</td></tr>
+          <tr><td>Predictor size</td><td>2,048 entries</td><td class="same">same</td><td class="cost">16,384 entries</td><td class="cost">16,384 entries</td><td class="cost">16,384 entries</td></tr>
+          <tr><td>Insertion, data</td><td>keep → 0, don't keep → 7</td><td class="same">same</td><td class="cost">cheap PC and keep → 3</td><td class="cost">cheap PC and keep → 3</td><td class="cost">cheap PC and keep → 3</td></tr>
+          <tr><td>Insertion, code</td><td>by prediction (mostly 7 on servers)</td><td class="same">same</td><td class="cost">always keep → 0</td><td class="cost">always keep → 2; cheap code → 3</td><td class="cost">same as e123</td></tr>
+          <tr><td>Hit</td><td>keep → 0, don't keep → 7</td><td class="same">same</td><td class="same">same (code always keep)</td><td class="same">same (code always keep)</td><td class="same">same</td></tr>
+          <tr><td>Aging</td><td>on a "keep" fill, lines below 6 age by 1 unless one is at 6</td><td class="same">same</td><td class="same">same</td><td class="same">same</td><td class="same">same</td></tr>
+          <tr><td>Eviction, normal sets</td><td>first level-7 line, else oldest</td><td class="cost">if no level-7 line: max of 4·level − 3·cost</td><td class="same">plain Hawkeye</td><td class="cost">always: max of 4·level − 3·cost over all lines</td><td class="cost">e123 rule or Hawkeye rule, whichever the leaders show is cheaper</td></tr>
+          <tr><td>Eviction, 32 sampled sets</td><td>plain</td><td class="same">plain</td><td class="same">plain</td><td class="same">plain</td><td class="same">plain</td></tr>
+          <tr><td>Detraining</td><td>"keep" line evicted in a sampled set → its PC −1</td><td class="same">same</td><td class="same">same rule; cheap PCs reach it more often</td><td class="same">same rule</td><td class="same">same rule</td></tr>
+          <tr><td>Cost state</td><td>none</td><td>3-bit cost per line</td><td>per-PC cost table</td><td>per-PC table + 3-bit cost per line</td><td>e123 + 10-bit counter</td></tr>
+        </tbody>
+      </table></div>
+    </div>
+
+    <div class="archblock">
+      <h3>Design 1: M3 (cost-aware branch)</h3>
+      <div class="flow">
+        <div><b>Learn</b>Hawkeye</div><div><b>Predict</b>Hawkeye</div><div><b>Insert</b>Hawkeye (0 / 7)</div><div class="cost"><b>Evict</b>tie-break by cost when no level-7 line</div>
+      </div>
+      <div class="formula">if a level-7 line exists:   evict it                      (no cost)
+else (all lines "keep"):    evict argmax( 4 · level − λ · cost_line ),  λ = 3</div>
+      <ul class="prose">
+        <li><strong>cost_line</strong> is the 0–7 level of the miss that brought the line in. Lines filled in warmup, by prefetch or by writeback get level 4 (unknown).</li>
+        <li><strong>λ ≤ 3 keeps lines from being pinned:</strong> a level-6 line with cost 7 scores 24 − 21 = 3, still above a level-0 line with cost 0 (score 0).</li>
+        <li><strong>Sampled sets</strong> always use plain Hawkeye, so learning and detraining never see the rule.</li>
+        <li><strong>Settings:</strong> <code>CAH_LAMBDA_Q=3</code>. Random and inverted controls: <code>CAH_COST_MODE=random|inverted</code>.</li>
+      </ul>
+    </div>
+
+    <div class="archblock">
+      <h3>Design 2: Lean</h3>
+      <div class="flow">
+        <div><b>Learn</b>Hawkeye, 16K table</div><div><b>Predict</b>Hawkeye; code always keep</div><div class="cost"><b>Insert</b>cheap PC → level 3</div><div><b>Evict</b>Hawkeye</div>
+      </div>
+      <dl class="kv">
+        <dt>Per-PC cost table</dt><dd>16,384 entries indexed by CRC(PC) mod 16K. On every measured LLC demand miss: <code>c ← c + (cost − c) / 4</code> (the first miss sets c = cost). A PC never seen has no value.</dd>
+        <dt>Cost tiers</dt><dd>cheap: c &lt; 0.5 · L_iso (110 cycles on M1, 222 on the MLP machine); expensive: c ≥ 0.8 · L_iso (176 / 355); medium otherwise, or no miss yet.</dd>
+        <dt>Insertion</dt><dd>A "keep" data fill from a cheap PC starts at level 3 instead of 0, after the usual aging. All other fills as in Hawkeye. Code fills are always "keep" at level 0 (code fix).</dd>
+        <dt>Why per-PC</dt><dd>It predicted the next miss's cost better than the line's own last cost on 5 of 7 programs, it exists for a line that has never been cached, and a few PCs carry most of the cost.</dd>
+        <dt>Side effect</dt><dd>Because the new levels also apply in the sampled sets, cheap "keep" lines reach eviction sooner there and their PCs are detrained more often, which pushes cheap data further toward "don't keep".</dd>
+        <dt>Settings</dt><dd><code>CAH_IFETCH=friendly CAH_SHCT_BITS=14 CAH_CHEAP_RRPV=3</code>. Random baseline: <code>CAH_CHEAP_SELECT=random</code> (PCs chosen by hash, with a threshold steered to demote the same share of fills as the cost tiers).</dd>
+      </dl>
+    </div>
+
+    <div class="archblock">
+      <h3>Design 3: e123</h3>
+      <div class="flow">
+        <div><b>Learn</b>Hawkeye, 16K table</div><div><b>Predict</b>Hawkeye; code always keep</div><div class="cost"><b>Insert</b>cheap data and cheap code → 3; other code → 2</div><div class="cost"><b>Evict</b>every line by level and cost</div>
+      </div>
+      <div class="tbl"><table>
+        <thead><tr><th>Fill</th><th>cheap PC</th><th>medium PC</th><th>expensive PC</th></tr></thead>
+        <tbody>
+          <tr><td>data, predicted keep</td><td>3</td><td>0</td><td>0</td></tr>
+          <tr><td>data, predicted don't keep</td><td>7</td><td>7</td><td>7</td></tr>
+          <tr><td>code (always keep)</td><td>3</td><td>2</td><td>2</td></tr>
+        </tbody>
+      </table></div>
+      <div class="formula">every eviction in a normal set:   evict argmax( 4 · level − 3 · cost_line )   over all 16 lines
+sampled sets:                     plain Hawkeye</div>
+      <ul class="prose">
+        <li><strong>E1, code in the cost path</strong> (<code>CAH_TIER_IFETCH=1</code>): code fills get a cost tier like data, using the code address as the PC. Cheap code starts at 3.</li>
+        <li><strong>E2, cost eviction over all lines</strong> (<code>CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1</code>): unlike M3, the rule also runs when a level-7 line exists, so a "don't keep" line with a high cost can outlive an older cheap "keep" line. This is the LIN-like part that copies SBAR's cost effect.</li>
+        <li><strong>E3, code safety valve</strong> (<code>CAH_IFETCH_RRPV=2</code>): kept code starts at level 2, so code that does not fit ages out instead of thrashing (verilator: hit rate 5 % → 35 %).</li>
+        <li><strong>Why it loses on streaming programs:</strong> a "don't keep" line with cost 7 scores 28 − 21 = 7, below a "keep" line that has aged to level 2 with low cost (8 or more). On lbm or soplex, expensive lines that will not be reused stay while useful data is evicted.</li>
+        <li><strong>Settings:</strong> the Lean settings plus <code>CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2</code>. Random twin: add <code>CAH_COST_MODE=random</code>.</li>
+      </ul>
+    </div>
+
+    <div class="archblock">
+      <h3>Worked example: one eviction, three designs</h3>
+      <p class="prose">Four of a set's lines when a new line arrives (the other twelve are protected and score lower):</p>
+      <div class="tbl"><table>
+        <thead><tr><th>Line</th><th>Prediction</th><th>Level</th><th>Cost level</th><th>Score 4·level − 3·cost</th></tr></thead>
+        <tbody>
+          <tr><td>A: linked-list node</td><td>don't keep</td><td>7</td><td>7 (isolated miss)</td><td>7</td></tr>
+          <tr><td>B: array element</td><td>keep</td><td>3</td><td>1 (overlapped)</td><td>9</td></tr>
+          <tr><td>C: hot pointer</td><td>keep</td><td>0</td><td>7</td><td>−21</td></tr>
+          <tr><td>D: old stream data</td><td>keep</td><td>6</td><td>2</td><td>18</td></tr>
+        </tbody>
+      </table></div>
+      <ul class="prose">
+        <li><strong>Plain Hawkeye and Lean:</strong> A is at level 7, so A is evicted. If A is reused, that costs a 200–450-cycle stall.</li>
+        <li><strong>M3:</strong> a level-7 line exists, so the cost rule does not run; A is evicted.</li>
+        <li><strong>e123:</strong> D has the highest score (18) and is evicted; A stays. If D's data is reused, the miss overlaps with others and is cheap. If A is never reused, the slot is wasted, which is what happens on streaming programs.</li>
+      </ul>
+    </div>
+
+    <div class="archblock">
+      <h3>Design 4: e123 with a dueling guard (being tested)</h3>
+      <div class="flow">
+        <div><b>Leader sets A</b>32 sets always use Hawkeye's eviction rule</div><div><b>Leader sets B</b>32 sets always use e123's cost rule</div><div class="cost"><b>Counter</b>10-bit, charged with the cost of leader misses</div><div class="cost"><b>Follower sets</b>use whichever rule costs less</div>
+      </div>
+      <dl class="kv">
+        <dt>Leader selection</dt><dd>With m = sets / 32: set mod m = 1 → leader A, = 2 → leader B; Hawkeye's sampled sets are excluded and keep plain Hawkeye.</dd>
+        <dt>Counter update</dt><dd>On every measured miss in a leader set, add (1 + cost level) for leader A, subtract it for leader B; saturating 0–1023, starting at 511.</dd>
+        <dt>Follower decision</dt><dd>Counter above 511 (Hawkeye's rule is costing more) → cost rule; otherwise Hawkeye's rule. Only the eviction rule is dueled; insertion stays as in e123.</dd>
+        <dt>Why cost-weighted</dt><dd>SBAR duels on miss count. Here each miss counts with its cost, so the guard prefers the rule with fewer stall cycles, not fewer misses.</dd>
+        <dt>Settings</dt><dd>e123 settings plus <code>CAH_DUEL=1</code> (counter width <code>CAH_PSEL_BITS</code>, default 10).</dd>
+        <dt>Checks so far</dt><dd>Guard off equals plain Hawkeye exactly. On mcf the leaders found the cost rule about 2 % cheaper and followers used it for 69 % of evictions.</dd>
+      </dl>
+    </div>
+
+    <div class="archblock">
+      <h3>Storage estimates (2 MB LLC, single core)</h3>
+      <div class="tbl"><table>
+        <thead><tr><th class="txt">Structure</th><th>Plain Hawkeye</th><th>M3</th><th>Lean</th><th>e123</th><th>e123 + guard</th></tr></thead>
+        <tbody>
+          <tr><td class="txt">Protection level, 3 bits × 32K lines</td><td>12 KB</td><td>12 KB</td><td>12 KB</td><td>12 KB</td><td>12 KB</td></tr>
+          <tr><td class="txt">Sampler + OPTgen vectors</td><td>~14 KB</td><td>~14 KB</td><td>~14 KB</td><td>~14 KB</td><td>~14 KB</td></tr>
+          <tr><td class="txt">Predictor (demand + prefetch)</td><td>2 × 2K × 5 b ≈ 2.5 KB</td><td>2.5 KB</td><td>2 × 16K × 5 b ≈ 20 KB</td><td>20 KB</td><td>20 KB</td></tr>
+          <tr><td class="txt">Cost level per line, 3 bits × 32K</td><td>–</td><td>12 KB</td><td>–</td><td>12 KB</td><td>12 KB</td></tr>
+          <tr><td class="txt">Per-PC cost table, 16K × 8 b</td><td>–</td><td>–</td><td>16 KB</td><td>16 KB</td><td>16 KB</td></tr>
+          <tr><td class="txt">MLP cost accumulators, 32 MSHR × 16 b</td><td>–</td><td>64 B</td><td>64 B</td><td>64 B</td><td>64 B</td></tr>
+          <tr><td class="txt">Dueling counter</td><td>–</td><td>–</td><td>–</td><td>–</td><td>10 bits</td></tr>
+          <tr class="geo"><td class="txt">Total (approx.)</td><td>~29 KB</td><td>~41 KB</td><td>~62 KB</td><td>~74 KB</td><td>~74 KB</td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">Estimates, not measured. The sampler size follows the Hawkeye paper's 12 KB scaled to 2,800 entries. The per-PC cost table could store a 2-bit tier with a small counter instead of an 8-bit average. Per-line PCs kept by the simulator for detraining are not counted; real Hawkeye detrains through the sampler.</p>
+    </div>
+
+    <div class="archblock">
+      <h3>Settings and code locations</h3>
+      <div class="tbl"><table class="matrix">
+        <thead><tr><th>Setting</th><th>Default (plain Hawkeye)</th><th>Used by</th><th>Code</th></tr></thead>
+        <tbody>
+          <tr><td><code>CAH_LAMBDA_Q</code></td><td>0</td><td>M3 (3), e123 (3)</td><td><span class="mono">find_victim</span></td></tr>
+          <tr><td><code>CAH_EVICT_ALL</code></td><td>0</td><td>e123</td><td><span class="mono">find_victim</span></td></tr>
+          <tr><td><code>CAH_IFETCH</code></td><td>normal</td><td>Lean, e123 (friendly)</td><td><span class="mono">hawkeye_update</span></td></tr>
+          <tr><td><code>CAH_SHCT_BITS</code></td><td>11</td><td>Lean, e123 (14)</td><td>constructor, <span class="mono">cost_predictor.h</span></td></tr>
+          <tr><td><code>CAH_CHEAP_RRPV</code></td><td>0</td><td>Lean, e123 (3)</td><td><span class="mono">hawkeye_update</span>, <span class="mono">cheap_for_insertion</span></td></tr>
+          <tr><td><code>CAH_TIER_IFETCH</code></td><td>0</td><td>e123 (1)</td><td><span class="mono">hawkeye_update</span></td></tr>
+          <tr><td><code>CAH_IFETCH_RRPV</code></td><td>0</td><td>e123 (2)</td><td><span class="mono">hawkeye_update</span></td></tr>
+          <tr><td><code>CAH_DUEL</code></td><td>0</td><td>design 4 (1)</td><td><span class="mono">use_cost_eviction</span>, <span class="mono">replacement_cache_fill</span></td></tr>
+          <tr><td><code>CAH_COST_MODE</code>, <code>CAH_CHEAP_SELECT</code></td><td>measured, cost</td><td>random / inverted controls</td><td><span class="mono">pc_tier</span>, <span class="mono">cost_of_this_fill</span></td></tr>
+          <tr><td><code>CAH_TRAIN_W</code>, <code>CAH_EXP_RRPV</code>, <code>CAH_DETRAIN_W</code>, <code>CAH_TIER_SAMPLED</code></td><td>1,1,1 / 7 / 0 / 1</td><td>design v1 and step-4 experiments (dropped)</td><td><span class="mono">hawkeye_update</span>, <span class="mono">replacement_cache_fill</span></td></tr>
+        </tbody>
+      </table></div>
+      <p class="note">All in <span class="mono">replacement/hawkeye_cost/hawkeye_cost.cc</span>, documented in <span class="mono">hawkeye_cost_params.h</span>. The runner <span class="mono">scripts/run_m4.sh</span> sets them from variant names (lean, e123, e123ni, e123d, …).</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Design 1: M3 on the cost-aware branch</h2>
+    <p class="prose">The rule only ran when every line in a set was "keep", which is rare because Hawkeye usually has a level-7 line to evict. Cost broke ties on 0.2–16 % of evictions in memory-heavy programs. A random-cost control got about half of the gain.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>SPEC program</th><th>mcf</th><th>xalancbmk</th><th>sphinx3</th><th>milc</th><th>astar</th><th>lbm</th><th>others (6)</th><th>Geomean</th></tr></thead>
+      <tbody><tr><td>M3 (hc3) vs Hawkeye</td><td class="pos">+0.5</td><td class="pos">+1.4</td><td class="pos">+1.6</td><td class="pos">+0.4</td><td class="pos">+0.3</td><td class="neg">−0.4</td><td>−0.1 … 0.0</td><td class="pos best">+0.30</td></tr></tbody>
+    </table></div>
+    <p class="note">Full SPEC sweep, 50M + 200M, Dec 9. Not run on servers with the code fix.</p>
+  </section>
+
+  <section>
+    <h2>Between designs 1 and 2: what we learned</h2>
+    <div class="prose">
+      <h3>Hawkeye breaks on server programs</h3>
+      <p>Hawkeye learns per instruction address, and for code the "instruction" is the code line itself, so every code line gets its own barely trained entry. On the two server programs first tested, Hawkeye marked 68–89 % of code lines "don't keep" and ran 10–15 % slower than LRU. Treating code as "keep" recovered it. The Garibaldi paper (ISCA 2025) reports the same weakness.</p>
+      <h3>Offline analysis before building</h3>
+      <ul>
+        <li>A per-instruction average predicted the next miss's cost better than each line's last cost on 5 of 7 programs.</li>
+        <li>A cost-weighted optimal policy beat Belady's total miss cost by 0–13 % (most on finagle-chirper and xalancbmk, nothing on mcf).</li>
+        <li>CARE (HPCA 2023) already uses per-PC cost at insertion; CSOPT (HPCA 2003) shows Belady is not optimal under unequal costs.</li>
+      </ul>
+    </div>
+    <h3>Design v1 ablation (short runs, 10M + 30M, IPC vs Hawkeye + code fix)</h3>
+    <div class="tbl"><table>
+      <thead><tr><th class="txt">Piece</th><th>mcf</th><th>xalancbmk</th><th>sphinx3</th><th>omnetpp</th><th>lbm</th><th>data-serving</th><th>finagle-chirper</th><th class="txt">Verdict</th></tr></thead>
+      <tbody>
+        <tr><td class="txt">16K score table</td><td>0.0</td><td class="neg">−0.2</td><td class="neg">−0.1</td><td>0.0</td><td>0.0</td><td class="pos">+2.8</td><td class="pos">+4.3</td><td class="txt">Kept (servers only)</td></tr>
+        <tr><td class="txt">Cheap data at level 3</td><td class="pos">+0.4</td><td class="pos">+1.4</td><td class="pos">+0.4</td><td class="neg">−0.6</td><td class="pos">+0.5</td><td class="pos">+1.9</td><td class="pos">+0.7</td><td class="txt">Kept</td></tr>
+        <tr><td class="txt">Expensive borderline at level 6</td><td class="neg">−0.1</td><td class="neg">−0.2</td><td class="pos">+0.1</td><td class="neg">−0.8</td><td class="neg">−0.1</td><td>0.0</td><td class="neg">−0.2</td><td class="txt">Dropped</td></tr>
+        <tr><td class="txt">Cost-weighted learning</td><td class="neg">−0.1</td><td class="neg">−2.3</td><td class="neg">−2.7</td><td class="pos">+1.7</td><td>0.0</td><td class="neg">−0.2</td><td class="pos">+0.1</td><td class="txt">Dropped</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Design 2: Lean, full length</h2>
+    <p class="prose">Run overnight on all 26 programs together with the random-demotion baseline (same amount of demotion, chosen without cost) and SBAR. 182 full-length runs, none failed.</p>
+    <div class="tbl"><table>
+      <thead><tr><th class="txt">Geomean vs plain Hawkeye</th><th>LRU</th><th>Hawkeye + code fix</th><th>Lean</th><th>Lean, random</th><th>SBAR</th></tr></thead>
+      <tbody>
+        <tr><td class="txt">SPEC (12)</td><td class="neg">−7.1</td><td>0.0</td><td class="pos best">+0.4</td><td class="pos">+0.2</td><td class="neg">−3.7</td></tr>
+        <tr><td class="txt">Servers (14)</td><td class="pos">+4.7</td><td class="pos">+5.9</td><td class="pos">+9.1</td><td class="pos">+9.0</td><td class="pos best">+15.6</td></tr>
+      </tbody>
+    </table></div>
+    <div class="callout warn prose">
+      <p><strong>Two problems.</strong> Lean beat its random twin by only +0.2, so cost was not doing much. SBAR beat everything on three server programs: verilator +86.6 %, finagle-http +55.7 %, finagle-chirper +33.8 %.</p>
+    </div>
+    <h3>Why SBAR won</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Program</th><th>Policy</th><th>IPC</th><th>LLC misses / 1000 instr</th><th>Avg miss cost (cycles)</th></tr></thead>
+      <tbody>
+        <tr><td>finagle-http</td><td>Lean</td><td>0.344</td><td>7.81</td><td>268</td></tr>
+        <tr><td></td><td>SBAR</td><td>0.458</td><td>8.08</td><td class="pos best">179</td></tr>
+        <tr><td>data-serving</td><td>Lean</td><td>0.725</td><td>2.46</td><td>283</td></tr>
+        <tr><td></td><td>SBAR</td><td>0.743</td><td>3.17</td><td class="pos best">214</td></tr>
+        <tr><td>verilator</td><td>Lean</td><td>0.096</td><td>51.4 (hit rate 5 %)</td><td>189</td></tr>
+        <tr><td></td><td>SBAR</td><td>0.182</td><td>31.7 (hit rate 42 %)</td><td>149</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="prose">
+      <li>SBAR has about the same number of misses but each costs 15–33 % less: exactly the cost effect the project is about.</li>
+      <li>Lean could not capture it: code (about half of server misses) was outside the cost path, and cost only nudged cheap data one notch.</li>
+      <li>On verilator the code is far larger than the cache, so "always keep code" behaves like LRU and thrashes (5 % hit rate against 50 % possible).</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Design 3: e123</h2>
+    <p class="prose">Three changes on top of Lean, each from one finding above: code goes through the cost path (E1), cost decides every eviction (E2), and kept code can age out (E3).</p>
+    <h3>Validation runs (10M + 30M, vs plain Hawkeye)</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>Program</th><th>Lean</th><th>e123</th><th>e123, random cost</th><th>SBAR</th></tr></thead>
+      <tbody>
+        <tr><td>verilator</td><td class="neg">−1.3</td><td class="pos">+73.7</td><td class="pos">+12.3</td><td class="pos best">+76.6</td></tr>
+        <tr><td>finagle-http</td><td class="pos">+12.8</td><td class="pos best">+62.7</td><td class="pos">+35.3</td><td class="pos">+42.2</td></tr>
+        <tr><td>finagle-chirper</td><td class="pos">+12.3</td><td class="pos">+28.3</td><td class="pos">+17.1</td><td class="pos best">+32.3</td></tr>
+        <tr><td>data-serving</td><td class="pos">+14.5</td><td class="pos best">+33.2</td><td class="pos">+26.2</td><td class="pos">+9.9</td></tr>
+        <tr><td>media_stream</td><td class="pos">+3.6</td><td class="pos best">+4.1</td><td class="pos">+1.9</td><td class="neg">−12.0</td></tr>
+        <tr><td>benchbase_wikipedia</td><td class="pos">+3.5</td><td class="pos best">+3.9</td><td class="pos">+3.6</td><td class="neg">−9.1</td></tr>
+        <tr><td>xalancbmk</td><td class="pos">+1.9</td><td class="pos best">+3.4</td><td class="neg">−1.0</td><td class="neg">−2.6</td></tr>
+        <tr><td>mcf</td><td class="pos best">+0.4</td><td class="pos">+0.2</td><td class="neg">−0.1</td><td class="neg">−10.5</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Checks passed: with every switch off the code equals plain Hawkeye cycle for cycle; all 20 configurations used the intended settings; all variants run the same instructions and the same number of LLC loads; hit rates stay within the optimal policy's; four e123 runs reproduce exactly on rerun.</p>
+
+    <h3>Full length, servers</h3>
+    <div class="chart" role="img" aria-label="IPC change versus plain Hawkeye for each server program: Lean, e123 and SBAR">
+      <div class="legend"><span style="--c: var(--lean)">Lean</span><span style="--c: var(--accent)">e123</span><span style="--c: var(--sbar)">SBAR</span></div>
+      <svg id="srvchart" width="100%" viewBox="0 0 900 600" preserveAspectRatio="xMinYMin meet"></svg>
+    </div>
+    <div class="tbl"><table>
+      <thead><tr><th>Server program</th><th>Code fix</th><th>s16</th><th>Lean</th><th>e123</th><th>e123, random</th><th>SBAR</th><th>LRU</th></tr></thead>
+      <tbody id="srvtable"></tbody>
+    </table></div>
+
+    <h3>Full length, SPEC</h3>
+    <div class="tbl"><table>
+      <thead><tr><th>SPEC program</th><th>M3</th><th>Lean</th><th>e123</th><th>e123, random</th><th>SBAR</th><th>LRU</th></tr></thead>
+      <tbody id="spectable"></tbody>
+    </table></div>
+    <div class="callout warn prose">
+      <p><strong>Where e123 loses.</strong> lbm −9.2, soplex −5.1, libquantum −2.7, omnetpp −2.0, GemsFDTD −1.1, leslie3d −0.7. These are streaming or low-reuse programs, where SBAR loses too: strong cost eviction keeps expensive lines that will not be reused and pushes out data that will.</p>
+    </div>
+    <div class="callout prose">
+      <p><strong>Where the gain comes from cost.</strong> e123 minus its random twin: verilator +69.6, finagle-http +28.0, finagle-chirper +10.8, data-serving +8.4, xalancbmk +5.4, sphinx3 +4.7, mcf +2.1. On lbm it is −4.7, on kafka −1.5. Server geomean: e123 +19.6 vs random twin +12.3, so 7.3 points come from cost information.</p>
+    </div>
+  </section>
+
+  <section>
+    <h2>Breakdown on servers: where the gain comes from</h2>
+    <p class="prose">Each step adds one piece on top of the previous one. Geomean IPC change over the 14 server programs, full length, versus plain Hawkeye.</p>
+    <div class="tbl"><table>
+      <thead><tr><th class="txt">Step</th><th>Adds</th><th>Geomean</th><th>Step gain</th></tr></thead>
+      <tbody>
+        <tr><td class="txt">Plain Hawkeye</td><td class="txt">—</td><td>0.0</td><td>—</td></tr>
+        <tr><td class="txt">Code fix</td><td class="txt">code lines always "keep"</td><td class="pos">+5.9</td><td class="pos">+5.9</td></tr>
+        <tr><td class="txt">s16</td><td class="txt">16K score table, no cost</td><td class="pos">+8.5</td><td class="pos">+2.6</td></tr>
+        <tr><td class="txt">Lean</td><td class="txt">cheap data starts at level 3 (cost at insertion)</td><td class="pos">+9.1</td><td class="pos">+0.6</td></tr>
+        <tr><td class="txt">e123</td><td class="txt">code in the cost path, code safety valve, cost eviction</td><td class="pos best">+19.6</td><td class="pos best">+10.5</td></tr>
+        <tr><td class="txt">e123, random cost</td><td class="txt">same policy, cost replaced by random numbers</td><td class="pos">+12.3</td><td class="txt">7.3 points less than e123: the cost-information part</td></tr>
+        <tr><td class="txt">SBAR (reference)</td><td class="txt">MLP-aware replacement</td><td class="pos">+15.6</td><td>—</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">The e123ni sweep (running) splits the last step into cost at eviction and cost at insertion.</p>
+  </section>
+
+  <section>
+    <h2>Design 4: dueling guard, first results</h2>
+    <p class="prose">Short runs (10M + 30M), IPC change versus Hawkeye + code fix. "Cost rule share" is the fraction of evictions in follower sets that used e123's cost rule; the rest used Hawkeye's rule.</p>
+    <div class="tbl"><table>
+      <thead><tr><th>Program</th><th>Lean</th><th>e123</th><th>e123 + guard</th><th>Cost rule share</th><th class="txt">Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>verilator</td><td class="pos">+0.3</td><td class="pos">+76.6</td><td class="pos best">+76.7</td><td>2 %</td><td class="txt">kept</td></tr>
+        <tr><td>finagle-http</td><td class="pos">+6.4</td><td class="pos best">+53.5</td><td class="pos">+52.2</td><td>15 %</td><td class="txt">kept</td></tr>
+        <tr><td>data-serving</td><td class="pos">+4.9</td><td class="pos">+22.1</td><td class="pos best">+22.3</td><td>100 %</td><td class="txt">kept</td></tr>
+        <tr><td>media_stream</td><td class="pos">+2.3</td><td class="pos best">+2.7</td><td class="pos best">+2.7</td><td>100 %</td><td class="txt">kept</td></tr>
+        <tr><td>xalancbmk</td><td class="pos">+1.7</td><td class="pos best">+3.2</td><td class="pos">+2.9</td><td>83 %</td><td class="txt">kept</td></tr>
+        <tr><td>sphinx3</td><td class="pos">+0.4</td><td class="pos">+0.4</td><td class="pos best">+1.4</td><td>5 %</td><td class="txt">better</td></tr>
+        <tr><td>libquantum</td><td>—</td><td class="neg">−1.1</td><td class="neg best">−0.1</td><td>29 %</td><td class="txt">loss removed</td></tr>
+        <tr><td>lbm</td><td class="pos best">+0.5</td><td class="neg">−6.3</td><td class="neg">−3.1</td><td>61 %</td><td class="txt">loss halved</td></tr>
+        <tr><td>soplex</td><td>—</td><td class="neg">−5.7</td><td class="neg">−4.8</td><td>66 %</td><td class="txt">still loses</td></tr>
+        <tr><td>omnetpp</td><td class="neg best">−0.4</td><td class="neg">−2.2</td><td class="neg">−2.4</td><td>96 %</td><td class="txt">picked the wrong rule</td></tr>
+      </tbody>
+    </table></div>
+    <ul class="prose">
+      <li><strong>Pass criteria:</strong> winners within 2 points of e123 passed on all six; losers within 1 point of Lean passed only on libquantum.</li>
+      <li><strong>On omnetpp</strong> the cost rule showed a lower total miss cost in the leader sets but ran slower, so miss cost alone does not predict speed there.</li>
+      <li><strong>Key finding:</strong> on verilator and finagle-http the guard used Hawkeye's eviction rule for 85–98 % of evictions and still gained +52 % to +77 %. Most of e123's big server wins come from its <em>insertion</em> changes for code, not from the cost eviction rule, and the cost eviction rule is what causes the SPEC losses.</li>
+    </ul>
+  </section>
+
+  <section class="prose">
+    <h2>Where we are now</h2>
+    <ul>
+      <li><strong>e123 full length:</strong> done, all 52 runs. Best design on servers (+19.6 % vs SBAR +15.6 %), slightly negative on SPEC (−0.6 %) because of streaming programs.</li>
+      <li><strong>s16 sweep:</strong> done. The bigger table is worth +2.6 points on servers by itself.</li>
+      <li><strong>e123ni sweep</strong> (e123 without cost at insertion): running since 19:31, all 26 programs, until about midnight.</li>
+      <li><strong>Design 4, the guard:</strong> built in a separate worktree, short tests done. Keeps all wins, removes the libquantum loss, halves lbm's, does not fix soplex or omnetpp.</li>
+      <li><strong>Code:</strong> branch <span class="mono">wp-traces</span>, three commits after the last push are local only; e123 and s16 results, the guard and this write-up's sources are not committed yet.</li>
+    </ul>
+  </section>
+
+  <section class="prose">
+    <h2>Plan</h2>
+    <h3>Design 4: e123 with a dueling guard</h3>
+    <p>32 leader sets always use Hawkeye's eviction rule, 32 always use e123's cost rule. A saturating counter is charged with the measured cost of every miss in those leader sets, and all other sets follow whichever rule is costing less. Programs like lbm should fall back to Hawkeye's rule; programs like verilator and sphinx3 should keep the cost rule. Only the eviction rule is dueled, since the insertion pieces do not cause the losses.</p>
+    <p>Pass criteria: on the winners it stays within about 2 points of e123; on the losers it stays within about 1 point of Lean. First results (above): winners kept, losers only partly fixed. Options if it stays: more leader sets, faster switching, or dueling on a different signal than miss cost.</p>
+
+    <h3>s16 full sweep: how much is the bigger table alone?</h3>
+    <p>The overnight runs compared Lean and e123 to the code-fix-only version, which mixes two effects: the bigger score table and the cost pieces. The short ablation showed the table alone gives +2.8 to +4.3 on servers and nothing on SPEC, but there is no full-length number yet.</p>
+    <ul>
+      <li><strong>What:</strong> s16 = Hawkeye + code fix + 16K table, no cost anywhere.</li>
+      <li><strong>Where:</strong> all 14 server programs, full length (20M + 60M), MLP machine. SPEC is skipped because the table makes no difference there.</li>
+      <li><strong>When:</strong> queued to start automatically when the e123 runs finish; about one hour.</li>
+      <li><strong>What it gives:</strong> a clean per-program breakdown, each step separately: Hawkeye → + code fix → + 16K table → + cheap-data insertion (Lean) → + cost eviction, code in the cost path, safety valve (e123) → + guard (design 4). Every cost step also has its random-cost twin, so the report can say how much of each gain is table size and how much is cost.</li>
+    </ul>
+
+    <h3>Next candidate: e13 (e123 without the cost eviction rule)</h3>
+    <p>The guard results suggest that e123's insertion changes (code through the cost path, code safety valve, cheap data at level 3) carry most of the server gain, while the cost eviction rule causes the SPEC losses. e13 keeps the insertion changes and uses Hawkeye's eviction. If it keeps most of the wins without the losses, it needs no guard.</p>
+    <ul>
+      <li><strong>What:</strong> e13 = Lean + code in the cost path + code safety valve; Hawkeye eviction.</li>
+      <li><strong>First:</strong> short runs on the 10 guard-test programs (about 30–40 minutes), then full length on all 26 if it holds up.</li>
+      <li><strong>Together with e123ni</strong> (the opposite: cost eviction without cost insertion), this separates the two halves of e123 cleanly.</li>
+    </ul>
+
+    <h3>e123ni full sweep: how much does cost at insertion add?</h3>
+    <p>e123 uses cost in two places: at insertion (cheap data and cheap code start less protected) and at eviction (every line scored by protection level minus cost). e123ni keeps everything else in e123 and removes the insertion part, so e123 minus e123ni is the contribution of cost-based insertion on top of cost-based eviction.</p>
+    <ul>
+      <li><strong>What:</strong> e123ni = Hawkeye + code fix + 16K table + cost eviction (λ = 3, every line) + code safety valve. No cheap-data demotion, and code is not in the cost path.</li>
+      <li><strong>Where:</strong> all 26 programs at full length (12 SPEC, 14 server), 26 runs.</li>
+      <li><strong>When:</strong> started at 19:31 after the s16 sweep; about 4–5 hours, set by the slowest SPEC runs (mcf, soplex).</li>
+      <li><strong>What it adds to the breakdown:</strong> with s16, Lean, e123ni and e123, each cost piece gets its own number: table size (s16), cost at insertion alone (Lean vs s16), cost at eviction alone (e123ni vs s16), and both together (e123).</li>
+    </ul>
+
+    <h3>Order of work</h3>
+    <ol>
+      <li>e123ni sweep finishes (about midnight).</li>
+      <li>e13 short runs on the 10 test programs; if it holds up, e13 full length on all 26.</li>
+      <li>Pick the final design: e13, e123 + guard, or e123 + an improved guard, depending on the results.</li>
+      <li>Final tables: every design and step on all 26 programs, with random-cost controls.</li>
+      <li>Write-up for the report: measurement and oracle bound, Hawkeye's server problems, cost inside Hawkeye (Lean), e123 and the final design.</li>
+    </ol>
+
+    <h3>Open decisions</h3>
+    <ul>
+      <li>Push the three local commits to <span class="mono">wp-traces</span> on GitHub.</li>
+      <li>Fix <span class="mono">absolute.options</span>: it was committed in the team's first commit with a teammate's machine path, so a fresh clone does not build until it is regenerated (affects <span class="mono">cost-aware</span> too).</li>
+      <li>Report framing, once the guard results are in.</li>
+    </ul>
+  </section>
+
+  <footer>Sources: <span class="mono">results/m1/flat_w50000000_s200000000</span>, <span class="mono">results/m4/*</span> (SUMMARY.md, EVALID.md) and <span class="mono">design_comparison.md</span> on branch <span class="mono">wp-traces</span>. All e123 values are final; e123ni and e13 results are not in yet.</footer>
+</div>
+
+<script>
+(function () {
+  // IPC change vs plain Hawkeye, %. null = still running.
+  // [program, code fix, lean, e123, e123 random, sbar, lru]
+  var servers = [
+    ["finagle-http", 8.7, 12.5, 16.9, 69.1, 41.1, 55.7, 6.4],
+    ["verilator", -1.7, -1.3, -1.3, 82.3, 12.7, 86.6, -1.7],
+    ["data-serving", 16.6, 21.9, 25.0, 46.3, 37.9, 28.0, 14.7],
+    ["finagle-chirper", 7.7, 13.1, 14.2, 29.7, 18.9, 33.8, 13.0],
+    ["benchbase_tpcc", 17.4, 24.2, 24.5, 25.8, 22.8, 23.2, 24.4],
+    ["tomcat", 9.6, 13.4, 13.6, 14.5, 11.3, 12.9, 14.3],
+    ["speedometer2.0", 6.6, 11.7, 11.9, 12.5, 11.6, 11.4, 10.2],
+    ["kafka", 8.9, 12.6, 11.9, 9.8, 11.3, 12.0, 13.1],
+    ["benchbase_wikipedia", 6.1, 7.7, 8.3, 9.2, 8.5, 0.2, 2.2],
+    ["cassandra", 1.9, 2.7, 2.7, 3.2, 2.5, 4.5, 3.9],
+    ["media_stream", 1.6, 2.3, 2.4, 2.6, 0.7, -11.8, -11.3],
+    ["tailbench_specjbb", 1.4, 2.1, 1.9, 2.1, 2.8, -0.4, -10.4],
+    ["tailbench_xapian", 0.1, 0.1, 0.3, 0.7, 0.1, -3.7, -5.6],
+    ["web-search", 0.3, 0.3, 0.3, -0.4, 0.1, 0.0, 0.0]
+  ];
+  var serversGeo = ["geomean", 5.9, 8.5, 9.1, 19.6, 12.3, 15.6, 4.7];
+  // [program, M3, lean, e123, e123 random, sbar, lru]
+  var spec = [
+    ["sphinx3", 1.6, 0.5, 5.9, 1.2, 5.1, -16.9],
+    ["xalancbmk", 1.4, 1.2, 4.6, -0.8, -3.2, -10.8],
+    ["mcf", 0.5, 1.2, 2.8, 0.7, -6.2, -13.2],
+    ["milc", 0.4, 1.8, 1.0, 0.3, -1.0, -1.5],
+    ["astar", 0.3, 0.1, 0.2, 0.8, -1.4, -2.7],
+    ["bzip2", -0.1, -0.1, -0.2, 0.0, -1.4, -1.3],
+    ["leslie3d", 0.0, -0.2, -0.7, -0.1, -0.6, -0.6],
+    ["GemsFDTD", 0.0, -0.1, -1.1, -1.3, 0.0, 0.1],
+    ["omnetpp", 0.0, 0.0, -2.0, -1.2, -3.1, -3.8],
+    ["libquantum", 0.0, 0.1, -2.7, -3.9, -6.9, -7.7],
+    ["soplex", -0.1, -0.4, -5.1, -3.2, -14.7, -13.5],
+    ["lbm", -0.4, 0.4, -9.2, -4.5, -9.4, -11.1]
+  ];
+  var specGeo = ["geomean", 0.3, 0.4, -0.6, -1.0, -3.7, -7.1];
+
+  function cell(v, best) {
+    if (v === null) return '<td class="pend">pending</td>';
+    var cls = v > 0.05 ? "pos" : (v < -0.05 ? "neg" : "");
+    if (best) cls += " best";
+    var s = (v > 0 ? "+" : (v < 0 ? "−" : "")) + Math.abs(v).toFixed(1);
+    return '<td class="' + cls + '">' + s + "</td>";
+  }
+  function fill(id, rows, geo) {
+    var html = "";
+    rows.forEach(function (r) {
+      var vals = r.slice(1);
+      var known = vals.filter(function (x) { return x !== null; });
+      var max = Math.max.apply(null, known);
+      html += "<tr><td>" + r[0] + "</td>" + vals.map(function (v) { return cell(v, v !== null && v === max); }).join("") + "</tr>";
+    });
+    if (geo) html += '<tr class="geo"><td>' + geo[0] + "</td>" + geo.slice(1).map(function (v) { return cell(v, false); }).join("") + "</tr>";
+    document.getElementById(id).innerHTML = html;
+  }
+  fill("srvtable", servers, serversGeo);
+  fill("spectable", spec, specGeo);
+
+  // Grouped horizontal bars: lean, e123, sbar per server program, one linear scale.
+  var svg = document.getElementById("srvchart");
+  var NS = "http://www.w3.org/2000/svg";
+  var W = 900, left = 170, right = 60, top = 24, rowH = 40, barH = 10;
+  var H = top + servers.length * rowH + 30;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  var lo = -15, hi = 90;
+  var x = function (v) { return left + (v - lo) / (hi - lo) * (W - left - right); };
+  function el(name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text !== undefined) e.textContent = text;
+    svg.appendChild(e);
+    return e;
+  }
+  [-10, 0, 20, 40, 60, 80].forEach(function (t) {
+    el("line", { x1: x(t), x2: x(t), y1: top - 6, y2: H - 26, stroke: t === 0 ? "var(--muted)" : "var(--line)", "stroke-width": t === 0 ? 1.2 : 1 });
+    el("text", { x: x(t), y: H - 8, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)", "font-family": "var(--font-mono)" }, (t > 0 ? "+" : "") + t + "%");
+  });
+  var series = [[3, "var(--lean)"], [4, "var(--accent)"], [6, "var(--sbar)"]];
+  servers.forEach(function (r, i) {
+    var y0 = top + i * rowH;
+    el("text", { x: left - 10, y: y0 + 19, "text-anchor": "end", "font-size": 13, fill: "var(--ink)", "font-family": "var(--font-body)" }, r[0]);
+    series.forEach(function (s, j) {
+      var v = r[s[0]], y = y0 + 4 + j * (barH + 1);
+      if (v === null) {
+        el("rect", { x: x(0), y: y, width: 36, height: barH, fill: "none", stroke: "var(--pending)", "stroke-dasharray": "3 2" });
+        el("text", { x: x(0) + 42, y: y + barH - 1, "font-size": 10, fill: "var(--pending)", "font-family": "var(--font-mono)" }, "pending");
+        return;
+      }
+      var a = x(Math.min(0, v)), b = x(Math.max(0, v));
+      el("rect", { x: a, y: y, width: Math.max(1, b - a), height: barH, fill: s[1], rx: 1.5 });
+      if (j === 1 || Math.abs(v) >= 20) {
+        el("text", { x: v >= 0 ? b + 4 : a - 4, y: y + barH - 1, "text-anchor": v >= 0 ? "start" : "end", "font-size": 10, fill: "var(--muted)", "font-family": "var(--font-mono)" }, (v > 0 ? "+" : "") + v.toFixed(1));
+      }
+    });
+  });
+})();
+</script>
+</body>
+</html>
