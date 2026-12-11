@@ -23,6 +23,8 @@
 #   e2all / e2allr           lambda 3 over every line, averse included (CAH_EVICT_ALL=1, LIN-like) / random cost
 #   e3                       code safety valve: friendly code inserted at RRPV 2 (CAH_IFETCH_RRPV=2)
 #   e123 / e123r             e1 + e2all + e3 / random cost
+#   e123k2                   e123 with Hawkeye's 2K-entry predictor (no CAH_SHCT_BITS=14)
+#   m3 / m3s16               design 1 (M3, cost-aware branch): lambda 3 tie-break, no code fix / same with 16K predictor
 #   s16v                     s16 + code safety valve (CAH_IFETCH_RRPV=2): no cost anywhere
 #   e123ni                   e123 without cost at insertion (no cheap-line demotion, code not in the cost path):
 #                            16K table + cost eviction (lambda 3, every line) + code safety valve
@@ -70,6 +72,9 @@ env_for() {
     e2allr) echo "$b $LEAN CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_COST_MODE=random" ;;
     e3) echo "$b $LEAN CAH_IFETCH_RRPV=2" ;;
     e123) echo "$b $LEAN CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2" ;;
+    e123k2) echo "$b CAH_CHEAP_RRPV=3 CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2" ;;
+    m3) echo "CAH_LAMBDA_Q=3 CAH_IFETCH=normal CAH_L_ISO=$LISO" ;;
+    m3s16) echo "CAH_LAMBDA_Q=3 CAH_IFETCH=normal CAH_L_ISO=$LISO CAH_SHCT_BITS=14" ;;
     s16v) echo "$b CAH_SHCT_BITS=14 CAH_IFETCH_RRPV=2" ;;
     e123ni) echo "$b CAH_SHCT_BITS=14 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2" ;;
     e123nid) echo "$b CAH_SHCT_BITS=14 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2 CAH_DUEL=1" ;;
