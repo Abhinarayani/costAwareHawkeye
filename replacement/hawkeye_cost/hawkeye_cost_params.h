@@ -25,6 +25,10 @@
 //   CAH_IFETCH_RRPV   insertion RRPV of friendly instruction-fetch fills (code safety valve)  default 0
 //   CAH_EVICT_ALL     0 | 1: the CAH_LAMBDA_Q victim rule scores every line of a non-sampled set, averse ones included
 //                     (LIN-like), instead of only all-friendly sets                            default 0
+//   CAH_DUEL          0 | 1: set dueling for CAH_EVICT_ALL. 32 leader sets always use Hawkeye's victim rule, 32 always
+//                     the cost rule; a saturating counter charged with the measured cost of their misses picks the rule
+//                     for all other (non-sampled) sets                                          default 0
+//   CAH_PSEL_BITS     width of that counter                                                     default 10
 
 #include <cstdint>
 

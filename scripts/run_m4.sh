@@ -23,6 +23,11 @@
 #   e2all / e2allr           lambda 3 over every line, averse included (CAH_EVICT_ALL=1, LIN-like) / random cost
 #   e3                       code safety valve: friendly code inserted at RRPV 2 (CAH_IFETCH_RRPV=2)
 #   e123 / e123r             e1 + e2all + e3 / random cost
+#   s16v                     s16 + code safety valve (CAH_IFETCH_RRPV=2): no cost anywhere
+#   e123ni                   e123 without cost at insertion (no cheap-line demotion, code not in the cost path):
+#                            16K table + cost eviction (lambda 3, every line) + code safety valve
+#   e123nid                  e123ni with the dueling guard (CAH_DUEL=1)
+#   e123d                    e123 with set dueling between Hawkeye's and the cost eviction rule (CAH_DUEL=1)
 # Output: results/m4/<memory>_w<warmup>_s<sim>/<trace>.<variant>.txt; finished runs are skipped.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -65,6 +70,10 @@ env_for() {
     e2allr) echo "$b $LEAN CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_COST_MODE=random" ;;
     e3) echo "$b $LEAN CAH_IFETCH_RRPV=2" ;;
     e123) echo "$b $LEAN CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2" ;;
+    s16v) echo "$b CAH_SHCT_BITS=14 CAH_IFETCH_RRPV=2" ;;
+    e123ni) echo "$b CAH_SHCT_BITS=14 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2" ;;
+    e123nid) echo "$b CAH_SHCT_BITS=14 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2 CAH_DUEL=1" ;;
+    e123d) echo "$b $LEAN CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2 CAH_DUEL=1" ;;
     e123r) echo "$b $LEAN CAH_TIER_IFETCH=1 CAH_LAMBDA_Q=3 CAH_EVICT_ALL=1 CAH_IFETCH_RRPV=2 CAH_COST_MODE=random" ;;
     mlplru) echo "MLP_POLICY=lru MLP_BUCKET=$BUCKET" ;;
     sbar) echo "MLP_POLICY=sbar MLP_BUCKET=$BUCKET" ;;

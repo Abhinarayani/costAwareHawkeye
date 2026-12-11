@@ -88,8 +88,17 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
       exp_margin(static_cast<unsigned short>(COST_PC_PREDICTOR::SCALE * std::stoul(env_or("CAH_EXP_MARGIN", "4")))),
       cheap_select_random(parse_select(env_or("CAH_CHEAP_SELECT", "cost"))), tier_sampled(env_or("CAH_TIER_SAMPLED", "1") != "0"),
       detrain_weighted(env_or("CAH_DETRAIN_W", "0") != "0"), tier_ifetch(env_or("CAH_TIER_IFETCH", "0") != "0"),
-      ifetch_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_IFETCH_RRPV", "0")))), evict_all(env_or("CAH_EVICT_ALL", "0") != "0")
+      ifetch_rrpv(static_cast<uint32_t>(std::stoul(env_or("CAH_IFETCH_RRPV", "0")))), evict_all(env_or("CAH_EVICT_ALL", "0") != "0"),
+      duel(env_or("CAH_DUEL", "0") != "0")
 {
+  {
+    long bits = std::stol(env_or("CAH_PSEL_BITS", "10"));
+    if (bits < 2 || bits > 20)
+      throw std::invalid_argument("CAH_PSEL_BITS must be 2-20");
+    psel_max = (1L << bits) - 1;
+    psel = psel_max / 2; // midpoint: followers start on Hawkeye's rule until the leaders show the cost rule is cheaper
+    duel_modulus = std::max(3L, NUM_SET / 32); // 32 leader sets of each kind
+  }
   if (ifetch_rrpv > maxRRPV - 1)
     throw std::invalid_argument("CAH_IFETCH_RRPV must be 0-6 (code stays friendly)");
   rng_seed = std::stoull(env_or("CAH_SEED", std::to_string(hawkeye_cost_params::DEFAULT_SEED)));
@@ -139,7 +148,30 @@ hawkeye_cost::hawkeye_cost(CACHE* cache)
             << train_step.at(1) << "," << train_step.at(2) << " cheap_rrpv " << cheap_rrpv << " exp_rrpv " << exp_rrpv << " exp_margin(x"
             << COST_PC_PREDICTOR::SCALE << ") " << exp_margin << " cheap_select " << (cheap_select_random ? "random" : "cost") << " tier_sampled "
             << tier_sampled << " detrain_weighted " << detrain_weighted << " tier_ifetch " << tier_ifetch << " ifetch_rrpv " << ifetch_rrpv << " evict_all "
-            << evict_all << std::endl;
+            << evict_all << " duel " << duel << " psel_max " << psel_max << std::endl;
+}
+
+int hawkeye_cost::leader_kind(long set) const
+{
+  if (is_sampled_set(set))
+    return 0;
+  long r = set % duel_modulus;
+  return (r == 1) ? 1 : (r == 2) ? 2 : 0;
+}
+
+// Cost rule for this set? Without CAH_DUEL: always (when CAH_EVICT_ALL). With it: leader B always, leader A never,
+// followers when the counter says leader A's misses cost more (counter in the upper half).
+bool hawkeye_cost::use_cost_eviction(long set)
+{
+  if (!duel)
+    return true;
+  int k = leader_kind(set);
+  if (k != 0)
+    return k == 2;
+  bool b = psel > psel_max / 2;
+  if (measuring)
+    ++duel_follower_victims.at(b ? 1 : 0);
+  return b;
 }
 
 uint8_t hawkeye_cost::quantize(uint32_t cycles) const
@@ -272,6 +304,9 @@ void hawkeye_cost::start_measuring_if_warmup_ended()
   cls_misses.fill(0);
   cls_fills_friendly.fill(0);
   cls_fills_averse.fill(0);
+  duel_leader_misses.fill(0);
+  duel_leader_cost.fill(0);
+  duel_follower_victims.fill(0);
   tier_data_accesses.fill(0);
   ins_cheap_exp.fill(0);
 }
@@ -295,7 +330,7 @@ long hawkeye_cost::find_victim(uint32_t triggering_cpu, uint64_t instr_id, long 
 
   // CAH_EVICT_ALL (LIN-like): in a non-sampled set, score every line, averse ones included. Plain Hawkeye's victim (first
   // RRPV-7 line, else the oldest) is kept for the statistics. Off by default; sampled sets never use it.
-  if (evict_all && lambda_q > 0.0 && !is_sampled_set(set)) {
+  if (evict_all && lambda_q > 0.0 && !is_sampled_set(set) && use_cost_eviction(set)) {
     long plain = -1;
     for (long i = 0; i < NUM_WAY && plain < 0; i++)
       if (rrpv.at(s).at(static_cast<std::size_t>(i)) == maxRRPV)
@@ -582,6 +617,10 @@ void hawkeye_cost::replacement_final_stats()
   std::cout << "Hawkeye-cost: friendly data fills " << friendly_data_fills << " cost-cheap " << friendly_data_cheap << " random-demoted "
             << friendly_data_random << " random threshold " << random_threshold << std::endl;
   std::cout << "Hawkeye-cost: tier insertions cheap-friendly " << ins_cheap_exp.at(0) << " expensive-averse " << ins_cheap_exp.at(1) << std::endl;
+  if (duel)
+    std::cout << "Hawkeye-cost duel: leader misses Hawkeye-rule " << duel_leader_misses.at(0) << " (cost " << duel_leader_cost.at(0)
+              << ") cost-rule " << duel_leader_misses.at(1) << " (cost " << duel_leader_cost.at(1) << ") final psel " << psel << " of " << psel_max
+              << " follower victims Hawkeye-rule " << duel_follower_victims.at(0) << " cost-rule " << duel_follower_victims.at(1) << std::endl;
   std::cout << "Hawkeye-cost: RRPV drop 0-6:";
   for (auto c : cst_rrpv_drop)
     std::cout << " " << c;
@@ -631,8 +670,22 @@ void hawkeye_cost::replacement_cache_fill(uint32_t triggering_cpu, long set, lon
   pending_cost_victim.at(s) = -1;
   pending_plain_victim.at(s) = -1;
 
-  if (intern_->last_fill_mlp_cost_valid)
+  if (intern_->last_fill_mlp_cost_valid) {
     pc_cost_update(ip.to<uint64_t>(), intern_->last_fill_mlp_cost);
+    // Dueling: every measured miss in a leader set charges its cost level + 1 (so cheap misses still count) to the
+    // counter: up for leader A (Hawkeye's rule), down for leader B (cost rule)
+    if (duel) {
+      int k = leader_kind(set);
+      if (k != 0) {
+        long step = 1 + static_cast<long>(quantize(intern_->last_fill_mlp_cost));
+        psel = (k == 1) ? std::min(psel_max, psel + step) : std::max(0L, psel - step);
+        if (measuring) {
+          ++duel_leader_misses.at(static_cast<std::size_t>(k - 1));
+          duel_leader_cost.at(static_cast<std::size_t>(k - 1)) += intern_->last_fill_mlp_cost;
+        }
+      }
+    }
+  }
 
   if (dump && measuring && intern_->last_fill_mlp_cost_valid)
     *dump << "F " << std::hex << (full_addr.to<uint64_t>() >> 6) << " " << ip.to<uint64_t>() << std::dec << " " << intern_->last_fill_mlp_cost << " "

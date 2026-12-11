@@ -97,6 +97,17 @@ struct hawkeye_cost : public champsim::modules::replacement {
   bool tier_ifetch;
   uint32_t ifetch_rrpv;
   bool evict_all;
+
+  // Set dueling between Hawkeye's victim rule (leader A) and the CAH_EVICT_ALL cost rule (leader B), see params
+  bool duel;
+  long duel_modulus = 0;  // leader A: set % modulus == 1, leader B: == 2 (sampled sets excluded)
+  long psel = 0;
+  long psel_max = 0;
+  std::array<uint64_t, 2> duel_leader_misses{}; // measured-cost misses in A / B leader sets
+  std::array<uint64_t, 2> duel_leader_cost{};   // their summed cost (cycles)
+  std::array<uint64_t, 2> duel_follower_victims{}; // follower evictions decided with rule A / B
+  int leader_kind(long set) const;              // 0 follower, 1 leader A (Hawkeye), 2 leader B (cost)
+  bool use_cost_eviction(long set);
   uint64_t friendly_data_fills = 0; // friendly demand data fills (all phases), the share base of the random baseline
   uint64_t friendly_data_cheap = 0; // ... of which the cost tiers mark cheap
   uint64_t friendly_data_random = 0; // ... demoted by the random baseline
