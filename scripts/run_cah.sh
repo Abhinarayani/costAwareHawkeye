@@ -4,11 +4,14 @@
 #   defaults: warmup 50000000, sim 200000000, jobs = number of CPUs, policies lru hawkeye
 # A policy is a binary name (lru, hawkeye, hawkeye_cost, ...) or a cost-aware variant hc<lambda_q>[rand|inv]:
 #   hc2 = hawkeye_cost with CAH_LAMBDA_Q=2 (measured cost), hc2rand = random cost, hc2inv = inverted cost; lambda 0-3.
-# Output: results/m1/<memory>_w<warmup>_s<sim>/<trace>.<policy>.txt, then the summary (scripts/summarize_cah.py).
+# Traces: TRACE_SET=spec2006 (default) or spec2017 picks the trace list (scripts/trace_set.sh).
+# Output: results/m3_final/<spec2006|spec2017>/<memory>_w<warmup>_s<sim>/<trace>.<policy>.txt, then the summary
+# (scripts/summarize_cah.py).
 # Runs whose log already holds a finished result are skipped, so an interrupted sweep can simply be restarted.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+source scripts/trace_set.sh
 MEM=${1:?usage: scripts/run_cah.sh <flat|ddr> [warmup] [sim] [jobs] [policy ...]}
 WARMUP=${2:-50000000}
 SIM=${3:-200000000}
@@ -16,7 +19,7 @@ JOBS=${4:-$(nproc 2>/dev/null || sysctl -n hw.ncpu)}
 shift $(( $# < 4 ? $# : 4 ))
 POLICIES=${*:-lru hawkeye}
 DIR="${TRACE_DIR:-$ROOT/traces}"
-OUT="results/m1/${MEM}_w${WARMUP}_s${SIM}"
+OUT="results/m3_final/$SET/${MEM}_w${WARMUP}_s${SIM}"
 mkdir -p "$OUT"
 
 # Command prefix for a policy token: environment settings + binary
@@ -39,7 +42,7 @@ for p in $POLICIES; do
 done
 
 jobs_list() {
-  awk '{sub(/\.champsimtrace\.xz$/, "", $2); print $2}' scripts/dpc3_traces.sha256 | while read -r t; do
+  awk '{sub(/\.champsimtrace\.xz$/, "", $2); print $2}' "$SUMS" | while read -r t; do
     for p in $POLICIES; do
       log="$OUT/$t.$p.txt"
       grep -q "^CPU 0 cumulative IPC" "$log" 2>/dev/null && continue
